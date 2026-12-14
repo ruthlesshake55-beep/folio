@@ -128,6 +128,7 @@ main.sessions{flex:1;overflow:auto;padding:28px 32px 60px}
 .qcard .figure{display:block;width:100%;max-height:200px;object-fit:contain;object-position:left top;border:1px solid var(--rule);border-radius:4px;cursor:zoom-in;background:#fff}
 .lightbox img{max-width:100%;max-height:80vh;display:block;margin:0 auto}
 @media (max-width:700px){.qbody.fig{grid-template-columns:1fr}}
+@media (min-width:700px){.choices{grid-template-columns:1fr 1fr}}
 .choices{display:grid;gap:8px;margin-top:12px;max-width:75ch}
 .choice{text-align:left;padding:10px 12px;font-size:17px;display:flex;gap:12px;align-items:baseline}
 .choice b{color:var(--ink2);min-width:14px}
@@ -364,8 +365,9 @@ function newQ(x = {}) {
     mc: !!x.mc, choices: null, correctIndex: null, picked: null, history: [], difficulty: clamp(Math.round(+x.difficulty || 0), 0, 4), src: x.src ?? null,
     ...(x.showImage ? { showImage: true } : {}), ...(x.noDiagram ? { diagram: '' } : {}) };
 }
+const asMath = s => (!/\$/.test(s) && /\\[a-zA-Z]+|\^|_\{/.test(s)) ? '$' + s + '$' : s;
 function setChoices(q, list, ci) {
-  let ch = (Array.isArray(list) ? list : []).map(String).filter(Boolean).slice(0, 6); ci = Math.round(+ci);
+  let ch = (Array.isArray(list) ? list : []).map(x => asMath(String(x).trim())).filter(Boolean).slice(0, 6); ci = Math.round(+ci);
   if (ch.length < 2 || !(ci >= 0 && ci < ch.length)) return false;
   const right = ch[ci]; ch = shuffle(ch); q.choices = ch; q.correctIndex = ch.indexOf(right); return true;
 }
@@ -982,6 +984,167 @@ function refreshLoading(sid) {
   else if (!$('#home').classList.contains('hidden')) renderHome();
 }
 
+/* ========== built-in diagram templates (drawn by Folio, filled in by the AI) ========== */
+const DIAG = (() => {
+  const INK = '#1B2440', BLUE = '#2E5BBA', WATER = '#DCE7FA', RED = '#C8322B';
+  const X = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const t = (x, y, s, o = {}) => s === '' || s == null ? '' : `<text x="${x}" y="${y}" font-family="Arial" font-size="${o.size || 24}" fill="${o.fill || INK}" text-anchor="${o.anchor || 'middle'}"${o.italic ? ' font-style="italic"' : ''}${o.bold ? ' font-weight="bold"' : ''}>${X(s)}</text>`;
+  const ln = (x1, y1, x2, y2, o = {}) => `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${o.c || INK}" stroke-width="${o.w || 3}"${o.dash ? ' stroke-dasharray="9 7"' : ''} stroke-linecap="round"/>`;
+  const arrow = (x1, y1, x2, y2, o = {}) => { const a = Math.atan2(y2 - y1, x2 - x1), h = 14, c = o.c || BLUE; return ln(x1, y1, x2, y2, { c, w: o.w || 3, dash: o.dash }) + `<path d="M${x2},${y2} L${x2 - h * Math.cos(a - 0.45)},${y2 - h * Math.sin(a - 0.45)} L${x2 - h * Math.cos(a + 0.45)},${y2 - h * Math.sin(a + 0.45)} Z" fill="${c}"/>`; };
+  const svg = body => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 400">${body}</svg>`;
+  const P = (p, k, d = '') => (p && p[k] != null && p[k] !== '') ? String(p[k]) : d;
+
+  // tiny safe math parser for plotting: + - * / ^, sin cos tan asin acos atan exp ln log sqrt abs, pi, e, x
+  function compile(src) {
+    const s = String(src).replace(/\s+/g, '').replace(/\*\*/g, '^').toLowerCase(); let i = 0;
+    const F = { sin: Math.sin, cos: Math.cos, tan: Math.tan, asin: Math.asin, acos: Math.acos, atan: Math.atan, exp: Math.exp, ln: Math.log, log: Math.log10, sqrt: Math.sqrt, abs: Math.abs };
+    const peek = () => s[i];
+    function expr() { let f = term(); while (peek() === '+' || peek() === '-') { const op = s[i++], g = term(), a = f; f = op === '+' ? x => a(x) + g(x) : x => a(x) - g(x); } return f; }
+    function term() { let f = power(); for (;;) { if (peek() === '*' || peek() === '/') { const op = s[i++], g = power(), a = f; f = op === '*' ? x => a(x) * g(x) : x => a(x) / g(x); } else if (peek() && /[a-z0-9.(]/.test(peek())) { const g = power(), a = f; f = x => a(x) * g(x); } else return f; } }
+    function power() { const b = unary(); if (peek() === '^') { i++; const e = power(); return x => Math.pow(b(x), e(x)); } return b; }
+    function unary() { if (peek() === '-') { i++; const f = unary(); return x => -f(x); } if (peek() === '+') { i++; return unary(); } return prim(); }
+    function prim() {
+      if (peek() === '(') { i++; const f = expr(); if (s[i++] !== ')') throw new Error('bracket'); return f; }
+      const num = /^\d+(\.\d+)?|^\.\d+/.exec(s.slice(i)); if (num) { i += num[0].length; const v = +num[0]; return () => v; }
+      const w = /^[a-z]+/.exec(s.slice(i)); if (!w) throw new Error('bad expression');
+      const name = Object.keys(F).sort((a, b) => b.length - a.length).find(k => w[0].startsWith(k) && s[i + k.length] === '(');
+      if (name) { i += name.length + 1; const f = expr(); if (s[i++] !== ')') throw new Error('bracket'); return x => F[name](f(x)); }
+      if (w[0].startsWith('pi')) { i += 2; return () => Math.PI; }
+      if (w[0][0] === 'x') { i += 1; return x => x; }
+      if (w[0][0] === 'e') { i += 1; return () => Math.E; }
+      throw new Error('unknown ' + w[0]);
+    }
+    const f = expr(); if (i !== s.length) throw new Error('trailing'); return f;
+  }
+  function niceStep(span) { const raw = span / 8, p = Math.pow(10, Math.floor(Math.log10(raw))), m = raw / p; return (m < 1.5 ? 1 : m < 3 ? 2 : m < 7 ? 5 : 10) * p; }
+  const fmt = v => Math.abs(v) < 1e-9 ? '0' : (+v.toFixed(4)).toString();
+
+  const T = {
+    axes(p) {
+      let x0 = +P(p, 'xmin', -5), x1 = +P(p, 'xmax', 5), y0 = +P(p, 'ymin', -5), y1 = +P(p, 'ymax', 5);
+      if (!(x1 > x0)) [x0, x1] = [-5, 5]; if (!(y1 > y0)) [y0, y1] = [-5, 5];
+      const L = 70, R = 760, TOP = 24, B = 360, sx = v => L + (v - x0) / (x1 - x0) * (R - L), sy = v => B - (v - y0) / (y1 - y0) * (B - TOP);
+      const ax = clamp(sx(0), L, R), ay = clamp(sy(0), TOP, B);
+      let out = '';
+      const xs = niceStep(x1 - x0), ys = niceStep(y1 - y0);
+      for (let v = Math.ceil(x0 / xs) * xs; v <= x1 + 1e-9; v += xs) { const X0 = sx(v); out += ln(X0, TOP, X0, B, { c: '#E3E7EE', w: 1 }); if (Math.abs(v) > 1e-9) out += ln(X0, ay - 6, X0, ay + 6, { w: 2 }) + t(X0, Math.min(ay + 28, 392), fmt(v), { size: 17 }); }
+      for (let v = Math.ceil(y0 / ys) * ys; v <= y1 + 1e-9; v += ys) { const Y0 = sy(v); out += ln(L, Y0, R, Y0, { c: '#E3E7EE', w: 1 }); if (Math.abs(v) > 1e-9) out += ln(ax - 6, Y0, ax + 6, Y0, { w: 2 }) + t(ax - 12, Y0 + 6, fmt(v), { size: 17, anchor: 'end' }); }
+      out += arrow(L - 10, ay, R + 22, ay, { c: INK, w: 2.5 }) + arrow(ax, B + 10, ax, TOP - 14, { c: INK, w: 2.5 });
+      out += t(R + 14, ay - 12, P(p, 'xlabel', 'x'), { italic: true, anchor: 'end' }) + t(ax + 14, TOP - 2, P(p, 'ylabel', 'y'), { italic: true, anchor: 'start' });
+      const cols = [BLUE, RED, '#2F7D4F'];
+      (Array.isArray(p.functions) ? p.functions : []).slice(0, 3).forEach((fn, k) => {
+        let f; try { f = compile(fn.expr || fn); } catch { return; }
+        let d = '', pen = false; const lo = fn.from != null ? +fn.from : x0, hi = fn.to != null ? +fn.to : x1;
+        for (let j = 0; j <= 600; j++) { const xv = lo + (hi - lo) * j / 600, yv = f(xv); if (!isFinite(yv) || yv < y0 - (y1 - y0) || yv > y1 + (y1 - y0)) { pen = false; continue; } d += (pen ? 'L' : 'M') + sx(xv).toFixed(1) + ',' + clamp(sy(yv), TOP - 40, B + 40).toFixed(1); pen = true; }
+        out += `<clipPath id="pc${k}"><rect x="${L}" y="${TOP}" width="${R - L}" height="${B - TOP}"/></clipPath><path d="${d}" fill="none" stroke="${cols[k]}" stroke-width="3.2" clip-path="url(#pc${k})"/>`;
+        if (fn.label) { const lx = lo + (hi - lo) * 0.82, ly = f(lx); if (isFinite(ly)) out += t(clamp(sx(lx) + 8, L, R - 10), clamp(sy(ly) - 14, TOP + 18, B - 8), fn.label, { fill: cols[k], size: 21, anchor: 'start' }); }
+      });
+      (Array.isArray(p.points) ? p.points : []).slice(0, 8).forEach(pt => { const X0 = sx(+pt.x), Y0 = sy(+pt.y); if (!isFinite(X0) || !isFinite(Y0)) return; out += `<circle cx="${X0}" cy="${Y0}" r="6" fill="${INK}"/>` + t(X0 + 10, Y0 - 12, pt.label || '', { size: 20, anchor: 'start' }); });
+      return svg(out);
+    },
+    cylinder(p) {
+      const cx = 400, rx = 150, ry = 38, top = 70, bot = 330, lvl = P(p, 'fill', 'yes') === 'no' ? null : 175;
+      let o = '';
+      if (lvl) o += `<path d="M${cx - rx},${lvl} L${cx - rx},${bot} A${rx},${ry} 0 0 0 ${cx + rx},${bot} L${cx + rx},${lvl} A${rx},${ry} 0 0 1 ${cx - rx},${lvl} Z" fill="${WATER}"/><ellipse cx="${cx}" cy="${lvl}" rx="${rx}" ry="${ry}" fill="#C9D9F5" stroke="${BLUE}" stroke-width="2"/>`;
+      o += `<ellipse cx="${cx}" cy="${top}" rx="${rx}" ry="${ry}" fill="none" stroke="${INK}" stroke-width="3"/>` + ln(cx - rx, top, cx - rx, bot) + ln(cx + rx, top, cx + rx, bot);
+      o += `<path d="M${cx - rx},${bot} A${rx},${ry} 0 0 0 ${cx + rx},${bot}" fill="none" stroke="${INK}" stroke-width="3"/><path d="M${cx - rx},${bot} A${rx},${ry} 0 0 1 ${cx + rx},${bot}" fill="none" stroke="${INK}" stroke-width="2.5" stroke-dasharray="9 7"/>`;
+      const rl = lvl || top; o += ln(cx, rl, cx + rx, rl, { dash: true, w: 2.5 }) + t(cx + rx / 2, rl - 10, P(p, 'r', 'r'), { italic: true });
+      if (lvl) o += arrow(cx + rx + 40, bot, cx + rx + 40, lvl + 4, { c: INK, w: 2 }) + arrow(cx + rx + 40, lvl, cx + rx + 40, bot - 4, { c: INK, w: 2 }) + t(cx + rx + 60, (lvl + bot) / 2 + 8, P(p, 'h', 'h'), { italic: true, anchor: 'start' });
+      else o += t(cx + rx + 40, (top + bot) / 2, P(p, 'h', 'h'), { italic: true, anchor: 'start' });
+      const rate = P(p, 'rate'); if (rate) { const out = P(p, 'flow', 'in') === 'out'; o += out ? arrow(cx - rx + 20, bot + 10, cx - rx - 80, bot + 50) + t(cx - rx - 90, bot + 50, rate, { fill: BLUE, anchor: 'end', size: 22 }) : arrow(cx - 210, 22, cx - 60, top - 6) + t(cx - 215, 30, rate, { fill: BLUE, anchor: 'end', size: 22 }); }
+      return svg(o);
+    },
+    cone(p) {
+      const cx = 400, rx = 170, ry = 34, top = 50, apex = 360, f = P(p, 'fill', 'yes') !== 'no', lvlY = 200, k = (apex - lvlY) / (apex - top);
+      let o = '';
+      if (f) o += `<path d="M${cx - rx * k},${lvlY} L${cx},${apex} L${cx + rx * k},${lvlY} A${rx * k},${ry * k} 0 0 1 ${cx - rx * k},${lvlY} Z" fill="${WATER}"/><ellipse cx="${cx}" cy="${lvlY}" rx="${rx * k}" ry="${ry * k}" fill="#C9D9F5" stroke="${BLUE}" stroke-width="2"/>`;
+      o += `<ellipse cx="${cx}" cy="${top}" rx="${rx}" ry="${ry}" fill="none" stroke="${INK}" stroke-width="3"/>` + ln(cx - rx, top, cx, apex) + ln(cx + rx, top, cx, apex);
+      const ly = f ? lvlY : top, lr = f ? rx * k : rx;
+      o += ln(cx, ly, cx + lr, ly, { dash: true, w: 2.5 }) + t(cx + lr / 2, ly - 10, P(p, 'r', 'r'), { italic: true });
+      o += ln(cx, ly, cx, apex, { dash: true, w: 2.5 }) + t(cx - 16, (ly + apex) / 2 + 8, P(p, 'h', 'h'), { italic: true, anchor: 'end' });
+      if (P(p, 'H')) o += arrow(cx + rx + 30, apex, cx + rx + 30, top + 4, { c: INK, w: 2 }) + arrow(cx + rx + 30, top, cx + rx + 30, apex - 4, { c: INK, w: 2 }) + t(cx + rx + 44, (top + apex) / 2, P(p, 'H'), { anchor: 'start' });
+      if (P(p, 'R')) o += ln(cx, top, cx - rx, top, { dash: true, w: 2 }) + t(cx - rx - 12, top + 8, P(p, 'R'), { size: 21, anchor: 'end' });
+      const rate = P(p, 'rate'); if (rate) o += (P(p, 'flow', 'in') === 'out' ? arrow(cx, apex, cx, apex + 34) + t(cx + 14, apex + 34, rate, { fill: BLUE, anchor: 'start', size: 22 }) : arrow(cx - 260, 40, cx - 120, ly - 6) + t(cx - 262, 32, rate, { fill: BLUE, anchor: 'end', size: 22 }));
+      return svg(o);
+    },
+    sphere(p) {
+      const cx = 400, cy = 200, r = 150;
+      let o = `<circle cx="${cx}" cy="${cy}" r="${r}" fill="#EEF3FC" stroke="${INK}" stroke-width="3"/><path d="M${cx - r},${cy} A${r},${r * 0.28} 0 0 0 ${cx + r},${cy}" fill="none" stroke="${INK}" stroke-width="2.5"/><path d="M${cx - r},${cy} A${r},${r * 0.28} 0 0 1 ${cx + r},${cy}" fill="none" stroke="${INK}" stroke-width="2" stroke-dasharray="9 7"/>`;
+      o += ln(cx, cy, cx + r * 0.72, cy - r * 0.69, { dash: true, w: 2.5 }) + `<circle cx="${cx}" cy="${cy}" r="4" fill="${INK}"/>` + t(cx + r * 0.42, cy - r * 0.42, P(p, 'r', 'r'), { italic: true, anchor: 'end' });
+      const rate = P(p, 'rate'); if (rate) o += arrow(cx + r + 10, cy - 20, cx + r + 70, cy - 60) + t(cx + r + 76, cy - 64, rate, { fill: BLUE, anchor: 'start', size: 22 });
+      return svg(o);
+    },
+    ladder(p) {
+      const wx = 620, gy = 350, bx = 300, ty = 70;
+      let o = `<rect x="${wx}" y="30" width="26" height="${gy - 30}" fill="#E8EEFA" stroke="${INK}" stroke-width="2"/>` + ln(80, gy, 720, gy) + `<path d="M${wx - 22},${gy} L${wx - 22},${gy - 22} L${wx},${gy - 22}" fill="none" stroke="${INK}" stroke-width="2"/>`;
+      o += ln(bx, gy, wx, ty, { w: 7, c: '#8B5E34' });
+      for (let k = 1; k < 8; k++) { const fx = bx + (wx - bx) * k / 8, fy = gy + (ty - gy) * k / 8; o += ln(fx - 9, fy - 6, fx + 9, fy + 6, { w: 3, c: '#8B5E34' }); }
+      o += t((bx + wx) / 2 - 30, (gy + ty) / 2 - 14, P(p, 'length', 'L'), { italic: true, anchor: 'end' });
+      o += t(wx + 40, (gy + ty) / 2, P(p, 'y', 'y'), { italic: true, anchor: 'start' }) + arrow(wx + 34, gy - 4, wx + 34, ty + 6, { c: INK, w: 2 }) + arrow(wx + 34, ty + 2, wx + 34, gy - 8, { c: INK, w: 2 });
+      o += t((bx + wx) / 2, gy + 34, P(p, 'x', 'x'), { italic: true }) + ln(bx, gy + 12, wx, gy + 12, { w: 1.5, c: '#8A93A6' });
+      if (P(p, 'bottomRate')) o += arrow(bx - 10, gy - 22, bx - 110, gy - 22) + t(bx - 116, gy - 30, P(p, 'bottomRate'), { fill: BLUE, anchor: 'end', size: 21 });
+      if (P(p, 'topRate')) o += arrow(wx - 40, 18, wx - 40, 58) + t(wx - 52, 40, P(p, 'topRate'), { fill: BLUE, anchor: 'end', size: 21 });
+      return svg(o);
+    },
+    shadow(p) {
+      const gy = 350, px = 150, ptop = 60, mx = 420, mh = 120, tipX = px + (mx - px) * (gy - ptop) / ((gy - ptop) - mh);
+      let o = ln(60, gy, 760, gy) + ln(px, gy, px, ptop, { w: 6 }) + `<circle cx="${px + 14}" cy="${ptop}" r="12" fill="#F6D743" stroke="${INK}" stroke-width="2"/>`;
+      o += ln(px + 14, ptop, Math.min(tipX, 780), gy, { dash: true, w: 2, c: '#A86B12' });
+      o += `<circle cx="${mx}" cy="${gy - mh + 12}" r="12" fill="none" stroke="${INK}" stroke-width="3"/>` + ln(mx, gy - mh + 24, mx, gy - 40) + ln(mx, gy - 40, mx - 14, gy) + ln(mx, gy - 40, mx + 14, gy) + ln(mx - 18, gy - 80, mx + 18, gy - 80);
+      o += `<rect x="${mx}" y="${gy - 6}" width="${Math.min(tipX, 780) - mx}" height="6" fill="#56607A"/>`;
+      o += t(px - 14, (gy + ptop) / 2, P(p, 'post', 'H'), { anchor: 'end', italic: true }) + t(mx - 24, gy - mh / 2, P(p, 'person', 'h'), { anchor: 'end', italic: true });
+      o += t((px + mx) / 2, gy + 30, P(p, 'distance', 'x'), { italic: true }) + t((mx + Math.min(tipX, 780)) / 2, gy + 30, P(p, 'shadow', 's'), { italic: true });
+      if (P(p, 'rate')) o += arrow(mx + 30, gy - mh - 10, mx + 110, gy - mh - 10) + t(mx + 116, gy - mh - 4, P(p, 'rate'), { fill: BLUE, anchor: 'start', size: 21 });
+      return svg(o);
+    },
+    two_movers(p) {
+      const ox = 260, oy = 330, ex = 600, ny = 70;
+      let o = ln(60, oy, 760, oy, { c: '#C9CED8', w: 18 }) + ln(ox, 380, ox, 20, { c: '#C9CED8', w: 18 });
+      o += `<circle cx="${ox}" cy="${oy}" r="5" fill="${INK}"/>` + ln(ex, oy, ox, ny, { dash: true, w: 2.5 });
+      o += `<rect x="${ex - 22}" y="${oy - 14}" width="44" height="28" rx="6" fill="${BLUE}"/>` + `<rect x="${ox - 14}" y="${ny - 22}" width="28" height="44" rx="6" fill="${RED}"/>`;
+      o += arrow(ex + 30, oy, ex + 110, oy) + arrow(ox, ny - 30, ox, ny - 90 < 4 ? 8 : ny - 60);
+      o += t((ox + ex) / 2, oy + 40, P(p, 'x', 'x'), { italic: true }) + t(ox - 24, (oy + ny) / 2, P(p, 'y', 'y'), { italic: true, anchor: 'end' }) + t((ox + ex) / 2 + 24, (oy + ny) / 2 - 10, P(p, 'distance', 'z'), { italic: true, anchor: 'start' });
+      if (P(p, 'eastRate')) o += t(ex + 70, oy - 24, P(p, 'eastRate'), { fill: BLUE, size: 21 });
+      if (P(p, 'northRate')) o += t(ox + 24, ny - 40, P(p, 'northRate'), { fill: BLUE, size: 21, anchor: 'start' });
+      return svg(o);
+    },
+    triangle(p) {
+      const right = P(p, 'right', 'no') === 'yes';
+      const A = [140, 340], B = [660, 340], C = right ? [660, 70] : [430, 70];
+      let o = `<polygon points="${A} ${B} ${C}" fill="#EEF3FC" stroke="${INK}" stroke-width="3"/>`;
+      if (right) o += `<path d="M${B[0] - 26},${B[1]} L${B[0] - 26},${B[1] - 26} L${B[0]},${B[1] - 26}" fill="none" stroke="${INK}" stroke-width="2"/>`;
+      if (!right && P(p, 'height')) o += ln(C[0], C[1], C[0], A[1], { dash: true, w: 2.5 }) + `<path d="M${C[0]},${A[1] - 20} L${C[0] + 20},${A[1] - 20} L${C[0] + 20},${A[1]}" fill="none" stroke="${INK}" stroke-width="2"/>` + t(C[0] + 14, (C[1] + A[1]) / 2, P(p, 'height'), { italic: true, anchor: 'start' });
+      o += t((A[0] + B[0]) / 2, A[1] + 34, P(p, 'base', ''), { italic: true });
+      o += t((B[0] + C[0]) / 2 + 22, (B[1] + C[1]) / 2, P(p, 'side2', ''), { italic: true, anchor: 'start' });
+      o += t((A[0] + C[0]) / 2 - 22, (A[1] + C[1]) / 2, P(p, 'side1', ''), { italic: true, anchor: 'end' });
+      if (P(p, 'angle')) o += `<path d="M${A[0] + 60},${A[1]} A60,60 0 0 0 ${A[0] + 60 * Math.cos(Math.atan2(C[1] - A[1], C[0] - A[0]))},${A[1] + 60 * Math.sin(Math.atan2(C[1] - A[1], C[0] - A[0]))}" fill="none" stroke="${BLUE}" stroke-width="2.5"/>` + t(A[0] + 84, A[1] - 16, P(p, 'angle'), { fill: BLUE, anchor: 'start', italic: true });
+      return svg(o);
+    },
+    dna(p) {
+      const L = 110, R = 690, cy = 200, A = 95, turns = 2, n = 14, base = String(P(p, 'bases', 'ATGCCGTAGCATCG')).toUpperCase().replace(/[^ATGCU]/g, '');
+      const pair = { A: 'T', T: 'A', G: 'C', C: 'G', U: 'A' };
+      const y1 = x => cy + A * Math.sin((x - L) / (R - L) * turns * 2 * Math.PI), y2 = x => cy - A * Math.sin((x - L) / (R - L) * turns * 2 * Math.PI);
+      let o = '';
+      for (let k = 0; k < n; k++) { const x = L + (R - L) * (k + 0.5) / n, a = y1(x), b = y2(x); if (Math.abs(a - b) < 14) continue; const m = (a + b) / 2, b0 = base[k % base.length] || 'A'; o += ln(x, a, x, m, { c: '#D9A441', w: 5 }) + ln(x, m, x, b, { c: '#7FB08F', w: 5 }); if (k % 3 === 1 && Math.abs(a - b) > 70) o += t(x + 12, a + (a < b ? 22 : -10), b0, { size: 18, anchor: 'start' }) + t(x + 12, b + (b < a ? 22 : -10), pair[b0], { size: 18, anchor: 'start' }); }
+      const path = f => { let d = ''; for (let j = 0; j <= 200; j++) { const x = L + (R - L) * j / 200; d += (j ? 'L' : 'M') + x.toFixed(1) + ',' + f(x).toFixed(1); } return d; };
+      o += `<path d="${path(y1)}" fill="none" stroke="${BLUE}" stroke-width="7" stroke-linecap="round"/><path d="${path(y2)}" fill="none" stroke="${INK}" stroke-width="7" stroke-linecap="round"/>`;
+      o += t(L - 14, y1(L) + 8, P(p, 'leftTop', "5'"), { anchor: 'end', bold: true }) + t(L - 14, y2(L) + 8 + (Math.abs(y1(L) - y2(L)) < 30 ? 30 : 0), P(p, 'leftBottom', "3'"), { anchor: 'end', bold: true });
+      o += t(R + 14, y1(R) + 8 - (Math.abs(y1(R) - y2(R)) < 30 ? 15 : 0), P(p, 'rightTop', "3'"), { anchor: 'start', bold: true }) + t(R + 14, y2(R) + 8 + (Math.abs(y1(R) - y2(R)) < 30 ? 15 : 0), P(p, 'rightBottom', "5'"), { anchor: 'start', bold: true });
+      if (P(p, 'caption')) o += t(400, 388, P(p, 'caption'), { size: 20, fill: '#56607A' });
+      return svg(o);
+    },
+    forces(p) {
+      const cx = 400, cy = 200;
+      let o = `<rect x="${cx - 60}" y="${cy - 45}" width="120" height="90" rx="6" fill="#EEF3FC" stroke="${INK}" stroke-width="3"/>` + t(cx, cy + 8, P(p, 'object', 'm'), { italic: true });
+      if (P(p, 'surface', 'yes') !== 'no') o += ln(160, cy + 45, 640, cy + 45, { w: 3 });
+      (Array.isArray(p.forces) ? p.forces : []).slice(0, 6).forEach(f => { const a = (+f.angle || 0) * Math.PI / 180, len = 150, x2 = cx + len * Math.cos(a), y2 = cy - len * Math.sin(a), e = Math.min(Math.abs(60 / (Math.cos(a) || 1e-9)), Math.abs(45 / (Math.sin(a) || 1e-9))); o += arrow(cx + e * Math.cos(a), cy - e * Math.sin(a), x2, y2) + t(x2 + 18 * Math.cos(a), y2 - 18 * Math.sin(a) + 8, f.label || '', { fill: BLUE, anchor: Math.cos(a) > 0.3 ? 'start' : Math.cos(a) < -0.3 ? 'end' : 'middle', size: 22 }); });
+      return svg(o);
+    },
+  };
+  function build(type, params) { const f = T[type]; if (!f) return ''; try { return f(params || {}); } catch (e) { console.warn('[Folio diagram]', type, e.message); return ''; } }
+  return { build, types: Object.keys(T), compile };
+})();
+
 /* ========== preloading: diagrams, hints and choices for the question you're on and the next ones ========== */
 const Prep = { busy: new Set(), failed: new Set(), running: 0, max: 2 };
 const workEmpty = q => q.pages.every(p => !p.strokes.length);
@@ -1006,7 +1169,8 @@ async function runPrep(t) {
     const s = getSession(t.sid), q = findQ(t.sid, t.qid); if (!q) return;
     if (t.kind === 'diagram') {
       const r = await gemini([{ text: diagramPrompt(q, !!(q.imageRef && s.images && s.images[q.imageRef])) }, ...qParts(q, s)], { temperature: 0.3, timeout: 50000 });
-      const q2 = findQ(t.sid, t.qid); if (q2) { q2.diagram = r.needed ? cleanSvg(r.svg) : ''; touch(q2); save(); }
+      const q2 = findQ(t.sid, t.qid);
+      if (q2) { q2.diagram = !r.needed ? '' : (r.type && r.type !== 'custom' && DIAG.types.includes(r.type)) ? cleanSvg(DIAG.build(r.type, r.params)) : cleanSvg(r.svg); q2.diagramSpec = r.needed ? { type: r.type, params: r.params } : null; touch(q2); save(); }
     } else if (t.kind === 'hint') {
       const r = await gemini([{ text: aiPrompt('hint', q, '', '', true) }, ...qParts(q, s)], { temperature: 0.4 });
       const q2 = findQ(t.sid, t.qid); if (q2 && r.text) { q2.hintReady = { text: String(r.text), svg: cleanSvg(r.svg) }; save(); }
@@ -1025,12 +1189,23 @@ const mcPrompt = q => `Write 4 multiple-choice options for this question. Exactl
 Question: ${q.text}
 ${q.answer ? 'Correct answer: ' + q.answer + '\n' : ''}Respond ONLY with JSON: {"choices": [string, string, string, string], "correctIndex": integer}. Math in $...$ with \\frac for fractions.`;
 function diagramPrompt(q, hasSource) {
-  return `You draw the diagram for a practice question. It is shown at the top of the page the student writes their work on.
+  return `You choose and fill in the diagram for a practice question. It is drawn at the top of the page the student writes their work on.
 Question: ${q.text}
-${hasSource ? 'The question comes from the attached page image. If that page has a figure for this question, redraw it yourself as clean vector art with the same shapes, labels and values. Do not try to copy the photo.\n' : ''}Decide whether a diagram genuinely helps the student set up or answer this question. Usually yes for: geometry and shapes; related rates (cylinders, cones, tanks, ladders against walls, shadows, balloons); graphs (draw labelled axes with tick marks; draw a curve only when the question gives it, and leave empty labelled axes when the student must sketch it); motion, forces and free body diagrams; circuits; biology structures (DNA, cells, membranes, operons, cycles, pedigrees); chemistry structures and apparatus; tables of data. Usually no for pure algebra, definitions or questions answered in words.
-Never show the answer or any value the student is asked to find. Mark unknowns with their letter or "?".
-Respond ONLY with JSON {"needed": boolean, "svg": string}.
-SVG rules: one complete <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 400"> element, transparent background, strokes #1B2440 with stroke-width 2.5 to 3, #2E5BBA as a second colour, light fills only (#E8EEFA). Text uses font-family Arial, font-size 22 to 26, fill #1B2440, never overlapping lines or other text. Dashed lines for hidden edges, arrows with labels for dimensions and rates. Keep everything inside the viewBox with a 20px margin. Simple shapes only: no scripts, images, foreignObject, CSS or filters. If needed is false, svg is "".`;
+${hasSource ? 'The question comes from the attached page image. If that page has a figure for this question, reproduce it with the closest template and the same labels and values.\n' : ''}First decide whether a diagram genuinely helps. Usually yes for geometry, related rates, graphs, motion and forces, circuits, biology structures, chemistry apparatus. Usually no for pure algebra, definitions or questions answered in words.
+Never show the answer or any value the student must find: label unknowns with their letter or "?".
+Folio has these built-in templates. Use one whenever it fits, and fill in only the fields that matter (all are strings unless noted):
+- "axes": graph. xmin, xmax, ymin, ymax (numbers), xlabel, ylabel, functions: [{expr, label, from, to}] where expr uses x with explicit * and ^ (e.g. "x^2-4*x+3", "sin(x)", "exp(-x)"), points: [{x, y, label}]. If the student must sketch or find the curve themselves, leave functions empty.
+- "cylinder": r, h, rate (e.g. "dV/dt = 5 m³/min"), flow ("in" or "out"), fill ("yes" or "no").
+- "cone": inverted cone. r, h (at the liquid surface), R and H (full tank size, e.g. "R = 2 m"), rate, flow, fill.
+- "sphere": balloon or ball. r, rate.
+- "ladder": length, x (base distance), y (height on wall), bottomRate, topRate.
+- "shadow": lamppost and walking person. post, person, distance, shadow, rate.
+- "two_movers": two objects moving apart at right angles. x, y, distance, eastRate, northRate.
+- "triangle": right ("yes"/"no"), base, side1, side2, height, angle.
+- "dna": double helix. bases (e.g. "ATGCCGTA"), leftTop, leftBottom, rightTop, rightBottom (end labels like "5'" or "?"), caption.
+- "forces": object, surface ("yes"/"no"), forces: [{angle (degrees, 0 = right, 90 = up), label}].
+If no template fits, use "custom" and draw it yourself as SVG: one complete <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 400"> with strokes #1B2440 width 3, text font-family Arial size 22 to 26, everything inside the viewBox, no scripts, images, CSS or filters.
+Respond ONLY with JSON: {"needed": boolean, "type": string, "params": object, "svg": string}. Use "svg": "" unless type is "custom".`;
 }
 
 /* ========== STUDY ========== */
