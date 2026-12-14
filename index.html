@@ -180,6 +180,18 @@ main.sessions{flex:1;overflow:auto;padding:28px 32px 60px}
 .modal p{line-height:1.5}
 .modal label{display:block;font-size:14px;color:var(--ink2);margin:14px 0 6px}
 .modal .foot{display:flex;gap:8px;justify-content:flex-end;margin-top:22px;flex-wrap:wrap}
+.opts{margin-top:6px}
+.opt{margin-top:4px}
+.opt label b{color:var(--ink);font-weight:700;margin-left:6px}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chips button{padding:7px 12px;border-radius:99px}
+.chips button.on{background:var(--hlswipe);border-color:transparent;font-weight:700}
+.seg{display:inline-flex;border:1px solid var(--rule);border-radius:6px;overflow:hidden;flex-wrap:wrap}
+.seg button{border:0;border-radius:0;border-right:1px solid var(--rule);padding:7px 12px;background:var(--sheet)}
+.seg button:last-child{border-right:0}
+.seg button.on{background:var(--ink);color:#fff;font-weight:700}
+.rangeends{display:flex;justify-content:space-between;font-size:13px;color:var(--ink3);margin-top:2px}
+input[type=range]{width:100%}
 .tabs{display:flex;gap:0;margin-top:18px;border-bottom:1px solid var(--rule)}
 .tabs button{border:0;border-radius:0;background:none;padding:9px 14px;color:var(--ink2);border-bottom:3px solid transparent;margin-bottom:-1px}
 .tabs button.on{color:var(--ink);font-weight:700;border-bottom-color:var(--hl)}
@@ -349,8 +361,40 @@ const folderById = id => W.folders.find(f => f.id === id);
 function newQ(x = {}) {
   return { id: uid(), text: String(x.text || '').trim(), topic: String(x.topic || '').trim(), answer: String(x.answer || '').trim(),
     imageRef: x.imageRef || null, pages: [{ strokes: [] }], status: 'new', score: null, attempts: 0, hints: 0, marks: [], chat: [],
-    mc: false, choices: null, correctIndex: null, picked: null, history: [] };
+    mc: !!x.mc, choices: null, correctIndex: null, picked: null, history: [], difficulty: clamp(Math.round(+x.difficulty || 0), 0, 4), src: x.src ?? null,
+    ...(x.showImage ? { showImage: true } : {}), ...(x.noDiagram ? { diagram: '' } : {}) };
 }
+function setChoices(q, list, ci) {
+  let ch = (Array.isArray(list) ? list : []).map(String).filter(Boolean).slice(0, 6); ci = Math.round(+ci);
+  if (ch.length < 2 || !(ci >= 0 && ci < ch.length)) return false;
+  const right = ch[ci]; ch = shuffle(ch); q.choices = ch; q.correctIndex = ch.indexOf(right); return true;
+}
+function mkQ(x) { const q = newQ(x); if (x.mc && x.choices) setChoices(q, x.choices, x.correctIndex); return q; }
+// Near-duplicate check so a session never repeats the same question in different words.
+function grams(t) { const s = String(t).toLowerCase().replace(/\\[a-z]+/g, '').replace(/[\s${}]+/g, ''); const g = new Set(); for (let i = 0; i < s.length - 2; i++) g.add(s.slice(i, i + 3)); return g; }
+const mathKey = t => (String(t).match(/\$[^$]+\$/g) || []).join('').replace(/\s+/g, '');
+function gramSim(a, b) { let n = 0; for (const x of a) if (b.has(x)) n++; return n / (a.size + b.size - n || 1); }
+// strict (AI-written): similar wording counts as a repeat. file: only the same question with the same math counts.
+function tooSimilar(t, list, mode = 'strict') { const a = grams(t); if (a.size < 3) return false; for (const o of list) { const sim = gramSim(a, grams(o)); if (mode === 'strict' ? sim >= 0.7 : (sim >= 0.92 || (sim >= 0.55 && mathKey(t) === mathKey(o)))) return true; } return false; }
+const LEVELS = [{ k: 1, name: 'Easy' }, { k: 2, name: 'Medium' }, { k: 3, name: 'Hard' }, { k: 4, name: 'Exam-level' }];
+const levelName = d => (LEVELS.find(l => l.k === d) || {}).name || '';
+function planSlots(n, levels, mcRatio, order) {
+  const lv = (levels.length ? levels : [1, 2, 3]).slice().sort();
+  let slots = Array.from({ length: n }, (_, i) => ({ d: lv[i % lv.length], mc: false }));
+  shuffle([...slots.keys()]).slice(0, Math.round(n * mcRatio)).forEach(i => slots[i].mc = true);
+  slots = shuffle(slots);
+  if (order === 'easy') slots.sort((a, b) => a.d - b.d); else if (order === 'hard') slots.sort((a, b) => b.d - a.d);
+  return slots;
+}
+function maxSeen(s) { let m = -1; s.questions.forEach((q, i) => { if (q.seen) m = i; }); return Math.max(m, s.cur || 0); }
+function orderQuestions(list, order) {
+  if (order === 'random') return shuffle(list);
+  if (order === 'easy') return list.slice().sort((a, b) => (a.difficulty || 2) - (b.difficulty || 2));
+  if (order === 'hard') return list.slice().sort((a, b) => (b.difficulty || 2) - (a.difficulty || 2));
+  if (order === 'original') return list.slice().sort((a, b) => (a.src ?? 0) - (b.src ?? 0));
+  return list;
+}
+function reorderUnseen(s, order) { const k = maxSeen(s) + 1; s.questions = s.questions.slice(0, k).concat(orderQuestions(s.questions.slice(k), order)); }
 function mergeWs(a, b) {
   const del = { ...(a.deleted || {}) };
   for (const [k, v] of Object.entries(b.deleted || {})) del[k] = Math.max(del[k] || 0, v);
@@ -680,9 +724,16 @@ function editSession(id) {
   const srcs = (s.sources || []).map((x, i) => `<div class="row" style="margin-top:6px"><span style="flex:1">${esc(x.name)} <span class="muted">${x.driveId ? '(in Drive)' : '(this device)'}</span></span><button data-src="${i}">Open</button></div>`).join('') || '<p class="muted">No uploaded files.</p>';
   const m = modal(`<h2>Edit session</h2><label>Title</label><input id="eTitle" value="${esc(s.title)}"><label>Folder</label><select id="eFolder">${folderOptions(s.folderId)}</select>
   <h3>Uploaded files</h3>${srcs}
-  <h3>Questions</h3><p class="muted">Reset clears all handwriting, marks and results so you can redo the whole session.</p><button data-reset>Reset session</button>
+  <h3>Question order</h3><div class="row" style="flex-wrap:wrap"><button data-ord="random">Shuffle</button><button data-ord="easy">Easiest first</button><button data-ord="hard">Hardest first</button><button data-ord="wrong">Missed ones first</button></div>
+  <h3>Start over</h3><p class="muted">Clears all handwriting, marks and results so you can redo the whole session.</p><button data-reset>Reset session</button>
   <div class="foot"><button class="danger" data-del style="margin-right:auto">Delete session</button><button data-x>Cancel</button><button class="mark" data-ok>Save</button></div>`);
   $$('[data-src]', m).forEach(b => b.onclick = () => openSource(s.sources[+b.dataset.src]).catch(e => toast(e.message)));
+  $$('[data-ord]', m).forEach(b => b.onclick = () => {
+    const o = b.dataset.ord; const curId = s.questions[s.cur || 0]?.id;
+    const rank = { incorrect: 0, blank: 0, partial: 1, new: 2, correct: 3 };
+    s.questions = o === 'wrong' ? s.questions.slice().sort((a, c) => (rank[a.status] ?? 2) - (rank[c.status] ?? 2)) : orderQuestions(s.questions, o);
+    s.cur = 0; touch(s); save(); renderHome(); toast(b.textContent + ': done', 1400);
+  });
   $('[data-x]', m).onclick = () => m.remove();
   $('[data-ok]', m).onclick = () => { s.title = $('#eTitle', m).value.trim() || s.title; s.folderId = $('#eFolder', m).value || null; touch(s); save(); m.remove(); renderHome(); };
   $('[data-reset]', m).onclick = async () => { if (!await confirmBox('Clear all work and results in this session?', 'Reset')) return;
@@ -727,68 +778,94 @@ async function pdfPageImages(file, maxPages, onPage) {
 }
 const extractPrompt = (first, n, total) => `You are given page${n > 1 ? 's ' + first + ' to ' + (first + n - 1) : ' ' + first} of a ${total}-page study document (a worksheet, practice exam, problem set, textbook page or photos).
 Extract every distinct practice question that appears on ${n > 1 ? 'these pages' : 'this page'}, in order. Respond ONLY with JSON:
-{"title": "short title for the whole document", "questions": [{"text": string, "topic": string, "answer": string, "page": number, "needsFigure": boolean}]}
+{"title": "short title for the whole document", "questions": [{"text": string, "topic": string, "answer": string, "page": number, "needsFigure": boolean, "difficulty": integer}]}
 Rules:
-- text: the full question, including any shared context it needs, without the printed question number. Write math in LaTeX between $...$ (inline) or $$...$$ (display), using \\frac for fractions.
+- text: the full question, including any shared context it needs, without the printed question number. Write math in LaTeX between $...$ (inline) or $$...$$ (display), using \\frac for fractions. If it relies on a figure, say "the diagram" and keep every value from the figure in the text.
 - Split sub-parts such as (a), (b) into separate questions when they can be answered separately, copying the shared context into each.
 - topic: a 2 to 4 word topic name, consistent across questions on the same idea.
 - answer: the final answer only if the page includes an answer key or worked solution, otherwise "".
 - page: the page number written before the page image.
 - needsFigure: true if answering needs a diagram, graph, table or picture on that page.
+- difficulty: 1 easy (one step), 2 medium (a few steps), 3 hard (multi-step), 4 exam-level.
 - If there are no questions on ${n > 1 ? 'these pages' : 'this page'} (cover page, notes, answer key only), return "questions": [].
 - Do not use em dashes.`;
-const notesPrompt = n => `These ${n} page image(s) are study notes with no practice questions. Write 8 good practice questions that test the material, with answers.
-Respond ONLY with JSON: {"title": "short title", "questions": [{"text": string, "topic": string, "answer": string}]}. Math in LaTeX between $...$ using \\frac for fractions. topic is 2 to 4 words. Do not use em dashes.`;
-const genPrompt = (topic, n, diff) => `Write ${n} ${diff} practice questions for a university student on: ${topic}
-Mix question styles (calculation, short explanation, applied problems). Respond ONLY with JSON:
-{"title": "short session title", "questions": [{"text": string, "topic": string, "answer": string}]}
-Math in LaTeX between $...$, using \\frac for fractions. topic is a 2 to 4 word topic name. answer is the final answer only. Do not use em dashes.`;
+function genPrompt(topic, slots, existing, fromMaterial) {
+  const spec = slots.map((s, i) => `${i + 1}. ${levelName(s.d)}, ${s.mc ? 'multiple choice' : 'written answer'}`).join('\n');
+  return `Write ${slots.length} practice question${slots.length > 1 ? 's' : ''} for a university student ${fromMaterial ? 'that test the study material in the attached page images' + (topic ? ', focusing on: ' + topic : '') : 'on: ' + topic}.
+Write exactly these, in this order:
+${spec}
+Difficulty: Easy is one step using a definition or formula. Medium takes two or three steps. Hard is multi-step and combines ideas. Exam-level is like a tough final exam question.
+Every question must test a different idea or use a clearly different setup, numbers and scenario from every other question, including the existing ones listed below.
+If a picture would help (a shape, graph, apparatus, structure), refer to "the diagram" and put every value the student needs in the text. A diagram is drawn separately.
+Respond ONLY with JSON: {"title": "short session title", "questions": [{"text": string, "topic": string, "answer": string, "difficulty": integer 1-4, "choices": [string], "correctIndex": integer}]}
+- choices and correctIndex only for multiple choice: exactly 4 options, one correct, the wrong ones are common mistakes, and the correct option must not be the longest. For written answer use "choices": [] and "correctIndex": -1.
+- Math in LaTeX between $...$ using \\frac for fractions. topic is 2 to 4 words. answer is the final answer only. Do not use em dashes.
+${existing.length ? 'Existing questions (do not repeat or closely imitate any of them):\n' + existing.map(t => '- ' + t.slice(0, 150)).join('\n') : ''}`;
+}
 function newSessionModal(prefill = {}) {
-  const m = modal(`<h2>New study session</h2>
+  const O = Object.assign({ count: 6, levels: [1, 2, 3], mc: 0.3, order: 'random', fileMode: 'extract' }, S.newOpts || {}, prefill.opts || {});
+  const m = modal(`<h2>New session</h2>
   <label>Title (optional)</label><input id="nsTitle" placeholder="e.g. Practice final A" value="${esc(prefill.title || '')}">
-  <label>Class folder</label><select id="nsFolder">${folderOptions(prefill.folderId ?? (curFolder !== 'all' && curFolder !== 'none' ? curFolder : ''))}</select>
-  <div class="tabs"><button data-t="upload" class="on">Upload PDF / photos</button><button data-t="gen">Generate from a topic</button><button data-t="type">Type questions</button></div>
-  <div data-p="upload"><label>PDFs or images. AI pulls out every question (up to 30 pages per file). Without an AI key, each page becomes one question.</label><input type="file" id="nsFiles" multiple accept="application/pdf,image/*"></div>
-  <div data-p="gen" class="hidden"><label>What do you want to practise?</label><textarea id="nsTopic" rows="3" placeholder="e.g. related rates and implicit differentiation">${esc(prefill.topic || '')}</textarea>
-    <div class="row"><div style="flex:1"><label>How many</label><input id="nsCount" type="number" min="1" max="30" value="${prefill.count || 8}"></div><div style="flex:1"><label>Difficulty</label><select id="nsDiff"><option>mixed difficulty</option><option>easy</option><option>medium</option><option>hard</option><option>exam-level</option></select></div></div></div>
-  <div data-p="type" class="hidden"><label>One question per paragraph (blank line between questions). Math with $...$ works.</label><textarea id="nsTyped" rows="8" placeholder="Find $\\frac{dy}{dx}$ if $y = x^2 \\sin x$.&#10;&#10;A ladder 5 m long slides down a wall..."></textarea></div>
+  <label>Class</label><select id="nsFolder">${folderOptions(prefill.folderId ?? (curFolder !== 'all' && curFolder !== 'none' ? curFolder : ''))}</select>
+  <div class="tabs"><button data-t="gen">From a topic</button><button data-t="upload">From a file</button><button data-t="type">Type my own</button></div>
+  <div data-p="gen"><label>What do you want to practise?</label><textarea id="nsTopic" rows="2" placeholder="e.g. related rates with cones and cylinders">${esc(prefill.topic || '')}</textarea></div>
+  <div data-p="upload" class="hidden"><label>PDFs or photos (up to 30 pages each)</label><input type="file" id="nsFiles" multiple accept="application/pdf,image/*">
+    <div class="seg" id="nsFileMode" style="margin-top:12px"><button data-v="extract">Use the questions in the file</button><button data-v="new">Write new questions from it</button></div></div>
+  <div data-p="type" class="hidden"><label>One question per paragraph, with a blank line between questions. Math with $...$ works.</label><textarea id="nsTyped" rows="6"></textarea></div>
+  <div class="opts">
+    <div class="opt" data-o="count"><label>How many questions <b id="nsCountLbl"></b></label><input type="range" id="nsCount" min="1" max="20" value="${O.count}"></div>
+    <div class="opt" data-o="levels"><label>Difficulty (pick any mix)</label><div class="chips" id="nsLevels">${LEVELS.map(l => `<button data-v="${l.k}" class="${O.levels.includes(l.k) ? 'on' : ''}">${l.name}</button>`).join('')}</div></div>
+    <div class="opt" data-o="mc"><label>Written or multiple choice <b id="nsMcLbl"></b></label><input type="range" id="nsMc" min="0" max="100" step="10" value="${Math.round(O.mc * 100)}"><div class="rangeends"><span>All written</span><span>All multiple choice</span></div></div>
+    <div class="opt" data-o="order"><label>Order</label><div class="seg" id="nsOrder"><button data-v="random">Random</button><button data-v="easy">Easiest first</button><button data-v="hard">Hardest first</button><button data-v="original">As in the file</button></div></div>
+  </div>
   <p id="nsStatus" class="muted"></p>
-  <div class="foot"><button data-x>Cancel</button><button class="mark" id="nsGo">Create session</button></div>`);
-  let tab = prefill.topic ? 'gen' : 'upload';
-  const setTab = t => { tab = t; $$('.tabs button', m).forEach(b => b.classList.toggle('on', b.dataset.t === t)); $$('[data-p]', m).forEach(p => p.classList.toggle('hidden', p.dataset.p !== t)); };
-  setTab(tab);
-  $$('.tabs button', m).forEach(b => b.onclick = () => setTab(b.dataset.t));
+  <div class="foot"><button data-x>Cancel</button><button class="mark" id="nsGo">Start</button></div>`);
+  let tab = prefill.tab || (prefill.topic ? 'gen' : 'gen');
+  const segVal = (id, v) => { const el = $(id, m); if (v !== undefined) $$('button', el).forEach(b => b.classList.toggle('on', b.dataset.v === v)); return $('button.on', el)?.dataset.v; };
+  $$('.seg button', m).forEach(b => b.onclick = () => { segVal('#' + b.parentElement.id, b.dataset.v); sync(); });
+  $$('#nsLevels button', m).forEach(b => b.onclick = () => { b.classList.toggle('on'); if (!$$('#nsLevels button.on', m).length) b.classList.add('on'); sync(); });
+  segVal('#nsFileMode', O.fileMode); segVal('#nsOrder', O.order);
+  const sync = () => {
+    $$('.tabs button', m).forEach(b => b.classList.toggle('on', b.dataset.t === tab)); $$('[data-p]', m).forEach(p => p.classList.toggle('hidden', p.dataset.p !== tab));
+    const extract = tab === 'upload' && segVal('#nsFileMode') === 'extract', typed = tab === 'type';
+    $('[data-o=levels]', m).classList.toggle('hidden', typed);
+    $('[data-o=count]', m).classList.toggle('hidden', typed);
+    $('[data-v=original]', m).classList.toggle('hidden', !(extract || typed));
+    if (!(extract || typed) && segVal('#nsOrder') === 'original') segVal('#nsOrder', 'random');
+    if (typed && ['easy', 'hard'].includes(segVal('#nsOrder'))) segVal('#nsOrder', 'original');
+    $$('#nsOrder [data-v=easy], #nsOrder [data-v=hard]', m).forEach(b => b.classList.toggle('hidden', typed));
+    const n = typed ? Math.max(1, $('#nsTyped', m).value.split(/\n\s*\n/).filter(x => x.trim()).length) : +$('#nsCount', m).value;
+    const mcN = Math.round(n * $('#nsMc', m).value / 100);
+    $('#nsCountLbl', m).textContent = $('#nsCount', m).value + (extract ? ' at most' : '');
+    $('#nsMcLbl', m).textContent = `${n - mcN} written, ${mcN} multiple choice`;
+    $('#nsGo', m).textContent = tab === 'upload' ? 'Read the file' : tab === 'type' ? 'Start' : 'Write questions';
+  };
+  $$('.tabs button', m).forEach(b => b.onclick = () => { tab = b.dataset.t; sync(); });
+  ['#nsCount', '#nsMc', '#nsTyped'].forEach(id => $(id, m).oninput = sync);
+  sync();
   $('[data-x]', m).onclick = () => m.remove();
   $('#nsGo', m).onclick = async () => {
     const btn = $('#nsGo', m); btn.disabled = true; m.dataset.lock = '1';
     const status = h => $('#nsStatus', m).innerHTML = h;
     const title = $('#nsTitle', m).value.trim(); const folderId = $('#nsFolder', m).value || null;
-    // Creates the session as soon as there is one question, opens it, and returns it.
+    const opts = { count: +$('#nsCount', m).value, levels: $$('#nsLevels button.on', m).map(b => +b.dataset.v), mc: +$('#nsMc', m).value / 100, order: segVal('#nsOrder'), fileMode: segVal('#nsFileMode') };
+    S.newOpts = opts; saveSettings();
     const start = (qs, aiTitle, images = {}, sources = []) => {
-      const s = { id: uid(), folderId, title: title || aiTitle || 'Study session', createdAt: Date.now(), updatedAt: Date.now(), openedAt: Date.now(), images, sources, cur: 0, questions: qs.map(newQ) };
+      const s = { id: uid(), folderId, title: title || aiTitle || 'Study session', createdAt: Date.now(), updatedAt: Date.now(), openedAt: Date.now(), images, sources, cur: 0, opts, questions: qs.map(mkQ) };
       W.sessions.push(s); save(); m.remove(); renderHome(); openSession(s.id); return s;
     };
     try {
       if (tab === 'type') {
-        const qs = $('#nsTyped', m).value.split(/\n\s*\n/).map(x => x.trim()).filter(Boolean).map(t => ({ text: t }));
+        let qs = $('#nsTyped', m).value.split(/\n\s*\n/).map(x => x.trim()).filter(Boolean).map((t, i) => ({ text: t, src: i }));
         if (!qs.length) throw new Error('Type at least one question.');
-        start(qs, 'Typed questions');
-      } else if (tab === 'gen') {
-        const topic = $('#nsTopic', m).value.trim(); if (!topic) throw new Error('Type a topic first.');
-        const total = clamp(+$('#nsCount', m).value || 8, 1, 30), diff = $('#nsDiff', m).value;
-        status('<span class="spin"></span>Writing your first question');
-        const r = await gemini([{ text: genPrompt(topic, 1, diff) }], { temperature: 0.8, race: true, timeout: 25000 });
-        const first = cleanQs(r.questions).slice(0, 1); if (!first.length) throw new Error('The tutor did not write a question. Try again.');
-        const s = start(first, r.title || topic);
-        if (total > 1) loadMore(s.id, { expected: total, label: 'Writing more', step: async sess => {
-          const k = Math.min(3, total - sess.questions.length);
-          const avoid = sess.questions.map(q => '- ' + q.text.slice(0, 160)).join('\n');
-          const rr = await gemini([{ text: genPrompt(topic, k, diff) + `\nThese questions already exist, so write different ones:\n${avoid}` }], { temperature: 0.9 });
-          return { qs: cleanQs(rr.questions).slice(0, k), done: sess.questions.length + k >= total };
-        } });
-      } else {
+        const mcSet = new Set(shuffle([...qs.keys()]).slice(0, Math.round(qs.length * opts.mc)));
+        qs.forEach((q, i) => q.mc = mcSet.has(i));
+        start(orderQuestions(qs, opts.order), 'My questions');
+        return;
+      }
+      let pages = [], sources = [], baseTitle = '';
+      if (tab === 'upload') {
         const files = [...$('#nsFiles', m).files]; if (!files.length) throw new Error('Choose at least one file.');
-        const pages = [], sources = [];
         for (const f of files) {
           const id = uid(); sources.push({ id, name: f.name, mime: f.type || 'application/octet-stream', size: f.size, driveId: null });
           await store.set('blob:' + id, f);
@@ -800,37 +877,77 @@ function newSessionModal(prefill = {}) {
         }
         if (!pages.length) throw new Error('No readable pages found.');
         pages.forEach((p, i) => p.key = 'p' + (i + 1));
-        const baseTitle = files[0].name.replace(/\.[^.]+$/, '');
+        baseTitle = files[0].name.replace(/\.[^.]+$/, '');
         if (!S.geminiKey) {
-          start(pages.map((p, i) => ({ text: `Page ${i + 1} (${p.label}). Answer the questions shown in the image.`, imageRef: p.key })), baseTitle, Object.fromEntries(pages.map(p => [p.key, p.data])), sources);
+          start(pages.map((p, i) => ({ text: `Page ${i + 1} (${p.label}). Answer the questions shown in the image.`, imageRef: p.key, showImage: true, noDiagram: true })), baseTitle, Object.fromEntries(pages.map(p => [p.key, p.data])), sources);
           return;
         }
-        // Read page by page until the first question turns up, then open it and keep reading in the background.
-        let next = 0, found = [], aiTitle = '';
-        while (next < pages.length && !found.length) {
-          status(`<span class="spin"></span>Finding the first question, page ${next + 1} of ${pages.length}`);
-          const r = await extractChunk(pages, next, 1, true); next += 1;
-          found = r.qs; aiTitle = aiTitle || r.title;
-        }
-        if (!found.length) {
-          status('<span class="spin"></span>No questions in this file, so the tutor is writing some from it');
-          const parts = [{ text: notesPrompt(Math.min(pages.length, 12)) }];
-          pages.slice(0, 12).forEach((p, i) => { parts.push({ text: `Page ${i + 1}:` }); parts.push(imgPart(p.data)); });
-          const r = await gemini(parts, { temperature: 0.6 });
-          found = cleanQs(r.questions); aiTitle = r.title || aiTitle;
-          if (!found.length) throw new Error('No questions were found in that file.');
-          next = pages.length;
-        }
-        const images = {}; for (const q of found) if (q.imageRef) images[q.imageRef] = pages.find(p => p.key === q.imageRef).data;
-        const s = start(found, aiTitle || baseTitle, images, sources);
-        if (next < pages.length) loadMore(s.id, { expected: null, label: 'Reading pages', pages: pages.length, step: async sess => {
-          const n = Math.min(3, pages.length - next); const from = next;
-          const r = await extractChunk(pages, from, n); next += n;
-          for (const q of r.qs) if (q.imageRef && !sess.images[q.imageRef]) sess.images[q.imageRef] = pages.find(p => p.key === q.imageRef).data;
-          Loading[sess.id].label = next < pages.length ? `Reading page ${next + 1} of ${pages.length}` : 'Finishing';
-          return { qs: r.qs, done: next >= pages.length };
-        } });
       }
+      if (tab === 'gen' || opts.fileMode === 'new') {
+        // Write new questions slot by slot: the first one alone (fast), the rest in the background.
+        const topic = tab === 'gen' ? $('#nsTopic', m).value.trim() : '';
+        if (tab === 'gen' && !topic) throw new Error('Type a topic first.');
+        const material = pages.slice(0, 8).flatMap((p, i) => [{ text: `Page ${i + 1}:` }, imgPart(p.data)]);
+        const slots = planSlots(opts.count, opts.levels, opts.mc, opts.order);
+        status('<span class="spin"></span>Writing your first question');
+        const r = await gemini([{ text: genPrompt(topic, slots.slice(0, 1), [], !!pages.length) }, ...material], { temperature: 0.9, race: true, timeout: 30000 });
+        const first = cleanQs(r.questions).slice(0, 1).map(q => ({ ...q, difficulty: slots[0].d, mc: slots[0].mc }));
+        if (!first.length) throw new Error('The tutor did not write a question. Try again.');
+        const s = start(first, r.title || topic || baseTitle, {}, sources);
+        const open = slots.map((_, k) => k).slice(1);
+        if (open.length) loadMore(s.id, { expected: slots.length, label: 'Writing more', tries: 0, step: async sess => {
+          const ask = open.slice(0, 3), want = ask.map(k => slots[k]);
+          const rr = await gemini([{ text: genPrompt(topic, want, sess.questions.map(q => q.text), !!pages.length) }, ...material], { temperature: 0.9 });
+          const got = [];
+          for (const [k, q] of cleanQs(rr.questions).slice(0, want.length).entries()) {
+            if (tooSimilar(q.text, sess.questions.map(x => x.text).concat(got.map(x => x.text)))) continue;
+            got.push({ ...q, difficulty: want[k].d, mc: want[k].mc }); open.splice(open.indexOf(ask[k]), 1);
+          }
+          if (got.length && opts.order !== 'random') { sess.questions.push(...got.map(mkQ)); reorderUnseen(sess, opts.order); got.length = 0; touch(sess); save(); }
+          const stop = ++Loading[sess.id].tries > slots.length + 4;
+          return { qs: got, done: stop || !open.length };
+        } });
+        return;
+      }
+      // Use the questions in the file: open on the first one found, keep reading the rest,
+      // and keep a fair sample across the whole file (reservoir sampling) of the size asked for.
+      const N = opts.count, lv = opts.levels;
+      const formats = shuffle(Array.from({ length: N }, (_, i) => i < Math.round(N * opts.mc)));
+      const fits = q => !q.difficulty || !lv.length || lv.includes(q.difficulty);
+      let next = 0, found = [], aiTitle = '', seenCount = 0;
+      while (next < pages.length && !found.length) {
+        status(`<span class="spin"></span>Finding the first question, page ${next + 1} of ${pages.length}`);
+        const r = await extractChunk(pages, next, 1, true); next += 1; aiTitle = aiTitle || r.title;
+        for (const q of r.qs) { seenCount++; if (fits(q) && found.length < N && !tooSimilar(q.text, found.map(x => x.text), 'file')) found.push(q); }
+      }
+      if (!found.length) {
+        status('<span class="spin"></span>No matching questions in this file, so the tutor is writing some from it');
+        const material = pages.slice(0, 8).flatMap((p, i) => [{ text: `Page ${i + 1}:` }, imgPart(p.data)]);
+        const slots = planSlots(N, lv, opts.mc, opts.order === 'original' ? 'random' : opts.order);
+        const r = await gemini([{ text: genPrompt('', slots, [], true) }, ...material], { temperature: 0.8 });
+        found = cleanQs(r.questions).slice(0, N).map((q, i) => ({ ...q, difficulty: slots[i] ? slots[i].d : q.difficulty, mc: slots[i] ? slots[i].mc : false }));
+        if (!found.length) throw new Error('No questions were found in that file.');
+        start(found, r.title || aiTitle || baseTitle, {}, sources); return;
+      }
+      found.forEach((q, i) => q.mc = formats[i]);
+      const images = {}; for (const q of found) if (q.imageRef) images[q.imageRef] = pages.find(p => p.key === q.imageRef).data;
+      const s = start(found, aiTitle || baseTitle, images, sources);
+      if (next < pages.length) loadMore(s.id, { expected: null, label: 'Reading pages', step: async sess => {
+        const n = Math.min(3, pages.length - next), from = next;
+        const r = await extractChunk(pages, from, n); next += n;
+        for (const x of r.qs) {
+          if (!fits(x) || tooSimilar(x.text, sess.questions.map(q => q.text), 'file')) continue;
+          seenCount++;
+          if (x.imageRef && !sess.images[x.imageRef]) sess.images[x.imageRef] = pages.find(p => p.key === x.imageRef).data;
+          if (sess.questions.length < N) { sess.questions.push(mkQ({ ...x, mc: formats[sess.questions.length] })); continue; }
+          const j = Math.floor(Math.random() * seenCount); const firstFree = maxSeen(sess) + 1;
+          if (j < N && firstFree < sess.questions.length) { const at = firstFree + Math.floor(Math.random() * (sess.questions.length - firstFree)); sess.questions[at] = mkQ({ ...x, mc: sess.questions[at].mc }); }
+        }
+        reorderUnseen(sess, opts.order); touch(sess); save();
+        Loading[sess.id].label = next < pages.length ? `Reading page ${next + 1} of ${pages.length}` : 'Finishing';
+        return { qs: [], done: next >= pages.length };
+      } });
+      else reorderUnseen(s, opts.order);
     } catch (e) { status(''); btn.disabled = false; delete m.dataset.lock; toast(e.message, 5000); }
   };
 }
@@ -839,7 +956,7 @@ async function extractChunk(pages, from, n, race = false) {
   const parts = [{ text: extractPrompt(from + 1, n, pages.length) }];
   for (let i = from; i < from + n; i++) { parts.push({ text: `Page ${i + 1}:` }); parts.push(imgPart(pages[i].data)); }
   const r = await gemini(parts, { temperature: 0.2, race, timeout: race ? 30000 : AI_TIMEOUT });
-  const qs = cleanQs(r.questions).map(x => { const pg = Math.round(+x.page || 0); return { ...x, imageRef: x.needsFigure && pg >= from + 1 && pg <= from + n ? 'p' + pg : null }; });
+  const qs = cleanQs(r.questions).map((x, k) => { const pg = Math.round(+x.page || 0); return { ...x, src: (pg || from + 1) * 1000 + k, imageRef: x.needsFigure && pg >= from + 1 && pg <= from + n ? 'p' + pg : null }; });
   return { qs, title: r.title || '' };
 }
 
@@ -853,8 +970,8 @@ async function loadMore(sid, job) {
       const s = getSession(sid); if (!s) break;
       const r = await job.step(s);
       const s2 = getSession(sid); if (!s2) break;
-      if (r.qs.length) { s2.questions.push(...r.qs.map(newQ)); touch(s2); save(); }
-      done = r.done; refreshLoading(sid);
+      if (r.qs.length) { s2.questions.push(...r.qs.map(mkQ)); touch(s2); save(); }
+      done = r.done; refreshLoading(sid); prepKick();
     }
     delete Loading[sid];
   } catch (e) { job.error = e.message; toast('Stopped loading questions: ' + e.message, 5000); }
@@ -863,6 +980,57 @@ async function loadMore(sid, job) {
 function refreshLoading(sid) {
   if (cur.sid === sid && !$('#study').classList.contains('hidden')) renderQuestion();
   else if (!$('#home').classList.contains('hidden')) renderHome();
+}
+
+/* ========== preloading: diagrams, hints and choices for the question you're on and the next ones ========== */
+const Prep = { busy: new Set(), failed: new Set(), running: 0, max: 2 };
+const workEmpty = q => q.pages.every(p => !p.strokes.length);
+function nextPrepTask() {
+  const s = curS(); if (!s || !S.geminiKey) return null;
+  const i = s.cur || 0, n = s.questions.length;
+  const idxs = [i, i + 1, i + 2, i + 3].filter(k => k < n);
+  for (const [rank, k] of idxs.entries()) {
+    const q = s.questions[k]; const kinds = [];
+    if (q.mc && !q.choices) kinds.push('mc');
+    if (q.diagram === undefined) kinds.push('diagram');
+    if (rank < 2 && !q.hintReady && !q.hints && workEmpty(q)) kinds.push('hint');
+    for (const kind of kinds) { const key = q.id + ':' + kind; if (!Prep.busy.has(key) && !Prep.failed.has(key)) return { sid: s.id, qid: q.id, kind, key }; }
+  }
+  return null;
+}
+function prepKick() { while (Prep.running < Prep.max) { const t = nextPrepTask(); if (!t) return; runPrep(t); } }
+async function runPrep(t) {
+  Prep.busy.add(t.key); Prep.running++;
+  if (t.kind === 'diagram' && t.qid === curQ()?.id) render();
+  try {
+    const s = getSession(t.sid), q = findQ(t.sid, t.qid); if (!q) return;
+    if (t.kind === 'diagram') {
+      const r = await gemini([{ text: diagramPrompt(q, !!(q.imageRef && s.images && s.images[q.imageRef])) }, ...qParts(q, s)], { temperature: 0.3, timeout: 50000 });
+      const q2 = findQ(t.sid, t.qid); if (q2) { q2.diagram = r.needed ? cleanSvg(r.svg) : ''; touch(q2); save(); }
+    } else if (t.kind === 'hint') {
+      const r = await gemini([{ text: aiPrompt('hint', q, '', '', true) }, ...qParts(q, s)], { temperature: 0.4 });
+      const q2 = findQ(t.sid, t.qid); if (q2 && r.text) { q2.hintReady = { text: String(r.text), svg: cleanSvg(r.svg) }; save(); }
+    } else if (t.kind === 'mc') {
+      const r = await gemini([{ text: mcPrompt(q) }, ...qParts(q, s)], { temperature: 0.5 });
+      const q2 = findQ(t.sid, t.qid); if (q2 && !q2.choices) { if (!setChoices(q2, r.choices, r.correctIndex)) throw new Error('bad choices'); touch(q2); save(); }
+    }
+  } catch (e) { Prep.failed.add(t.key); console.warn('[Folio prep]', t.kind, e.message); }
+  finally {
+    Prep.busy.delete(t.key); Prep.running--;
+    if (t.qid === curQ()?.id) { if (t.kind === 'mc') renderQuestion(); if (t.kind === 'diagram') { renderQuestion(); render(); } }
+    prepKick();
+  }
+}
+const mcPrompt = q => `Write 4 multiple-choice options for this question. Exactly one is correct. Make the wrong options plausible common mistakes. Vary the option lengths, and do NOT make the correct option the longest or most detailed one.
+Question: ${q.text}
+${q.answer ? 'Correct answer: ' + q.answer + '\n' : ''}Respond ONLY with JSON: {"choices": [string, string, string, string], "correctIndex": integer}. Math in $...$ with \\frac for fractions.`;
+function diagramPrompt(q, hasSource) {
+  return `You draw the diagram for a practice question. It is shown at the top of the page the student writes their work on.
+Question: ${q.text}
+${hasSource ? 'The question comes from the attached page image. If that page has a figure for this question, redraw it yourself as clean vector art with the same shapes, labels and values. Do not try to copy the photo.\n' : ''}Decide whether a diagram genuinely helps the student set up or answer this question. Usually yes for: geometry and shapes; related rates (cylinders, cones, tanks, ladders against walls, shadows, balloons); graphs (draw labelled axes with tick marks; draw a curve only when the question gives it, and leave empty labelled axes when the student must sketch it); motion, forces and free body diagrams; circuits; biology structures (DNA, cells, membranes, operons, cycles, pedigrees); chemistry structures and apparatus; tables of data. Usually no for pure algebra, definitions or questions answered in words.
+Never show the answer or any value the student is asked to find. Mark unknowns with their letter or "?".
+Respond ONLY with JSON {"needed": boolean, "svg": string}.
+SVG rules: one complete <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 400"> element, transparent background, strokes #1B2440 with stroke-width 2.5 to 3, #2E5BBA as a second colour, light fills only (#E8EEFA). Text uses font-family Arial, font-size 22 to 26, fill #1B2440, never overlapping lines or other text. Dashed lines for hidden edges, arrows with labels for dimensions and rates. Keep everything inside the viewBox with a 20px margin. Simple shapes only: no scripts, images, foreignObject, CSS or filters. If needed is false, svg is "".`;
 }
 
 /* ========== STUDY ========== */
@@ -881,9 +1049,9 @@ function openSession(id) {
 }
 function go(i) {
   const s = curS(); if (!s) return;
-  s.cur = clamp(i, 0, s.questions.length - 1);
+  s.cur = clamp(i, 0, s.questions.length - 1); s.questions[s.cur].seen = true;
   Ink.undo = []; Ink.redo = []; Ink.sel = null; Ink.cur = null; Ink.action = null; positionSelBar();
-  fitWidth(); renderQuestion(); render(); renderPanel(); save();
+  fitWidth(); renderQuestion(); render(); renderPanel(); save(); prepKick();
 }
 function changed() { const s = curS(), q = curQ(); touch(q); touch(s); save(); render(); }
 function renderQuestion() {
@@ -899,15 +1067,16 @@ function renderQuestion() {
   $('#tbNext').title = i === n - 1 && L && !L.error ? 'The next question is still loading' : 'Next question';
   $('#tbMC').classList.toggle('on', !!q.mc);
   const statusTxt = { new: 'Not tried yet', correct: 'Correct', partial: 'Partly right', incorrect: 'Incorrect', blank: 'Incorrect' }[q.status] || q.status;
-  const img = q.imageRef && s.images && s.images[q.imageRef] ? `<img class="figure" id="qFig" src="${s.images[q.imageRef]}" alt="Figure for this question, tap to enlarge">` : '';
-  const ch = q.mc && q.choices ? `<div class="choices">${q.choices.map((c, k) => { let cls = ''; if (q.picked === k) cls = 'sel'; if (q.mcChecked) { if (k === q.correctIndex) cls = 'right'; else if (q.picked === k) cls = 'wrong'; } return `<button class="choice ${cls}" data-k="${k}"><b>${'ABCDEF'[k]}</b><span>${mdHtml(c)}</span></button>`; }).join('')}</div>` : '';
+  const img = q.showImage && q.imageRef && s.images && s.images[q.imageRef] ? `<img class="figure" id="qFig" src="${s.images[q.imageRef]}" alt="Page for this question, tap to enlarge">` : '';
+  const ch = q.mc && !q.choices ? `<p class="muted"><span class="spin"></span>Writing the choices</p>` : q.mc && q.choices ? `<div class="choices">${q.choices.map((c, k) => { let cls = ''; if (q.picked === k) cls = 'sel'; if (q.mcChecked) { if (k === q.correctIndex) cls = 'right'; else if (q.picked === k) cls = 'wrong'; } return `<button class="choice ${cls}" data-k="${k}"><b>${'ABCDEF'[k]}</b><span>${mdHtml(c)}</span></button>`; }).join('')}</div>` : '';
   const qc = $('#qcard');
-  qc.innerHTML = `<div class="qtop"><span class="qn">Question ${i + 1}</span>${q.topic ? `<span class="topic">${esc(q.topic)}</span>` : ''}<span class="status ${q.status}">${statusTxt}${q.attempts > 1 ? ', ' + q.attempts + ' tries' : ''}</span>
-    <span class="sp"></span><button id="qEdit">Edit</button><button id="qMin">${qc.classList.contains('min') ? 'Show' : 'Hide'}</button></div>
+  qc.innerHTML = `<div class="qtop"><span class="qn">Question ${i + 1}</span>${q.topic ? `<span class="topic">${esc(q.topic)}</span>` : ''}${q.difficulty ? `<span class="topic">${levelName(q.difficulty)}</span>` : ''}<span class="status ${q.status}">${statusTxt}${q.attempts > 1 ? ', ' + q.attempts + ' tries' : ''}</span>
+    <span class="sp"></span>${q.diagram ? `<button id="qDiag">${q.diagramHidden ? 'Show diagram' : 'Hide diagram'}</button>` : ''}<button id="qEdit">Edit</button><button id="qMin">${qc.classList.contains('min') ? 'Show' : 'Hide'}</button></div>
     <div class="qbody ${img ? 'fig' : ''}"><div><div class="qtext">${mdHtml(q.text)}</div>${ch}</div>${img}</div>`;
   typeset(qc);
   $('#qMin').onclick = () => { qc.classList.toggle('min'); renderQuestion(); };
   $('#qEdit').onclick = editQuestion;
+  const qd = $('#qDiag'); if (qd) qd.onclick = () => { q.diagramHidden = !q.diagramHidden; changed(); renderQuestion(); };
   const fig = $('#qFig'); if (fig) fig.onclick = () => { const mm = modal(`<div class="lightbox"><img src="${fig.src}" alt="Question figure"></div><div class="foot"><button data-x>Close</button></div>`, { wide: true }); $('[data-x]', mm).onclick = () => mm.remove(); };
   $$('.choice', qc).forEach(b => b.onclick = () => { if (q.mcChecked) return; q.picked = +b.dataset.k; changed(); renderQuestion(); });
 }
@@ -942,7 +1111,7 @@ function exportWork(q) {
   const cnt = last + 1, sc = 0.8;
   const c = document.createElement('canvas'); c.width = PAGE_W * sc; c.height = Math.round(PAGE_H * sc * cnt);
   const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.scale(sc, sc);
-  for (let i = 0; i < cnt; i++) { x.save(); x.translate(0, i * PAGE_H); if (i) { x.strokeStyle = '#bbb'; x.lineWidth = 2; x.beginPath(); x.moveTo(0, 0); x.lineTo(PAGE_W, 0); x.stroke(); } q.pages[i].strokes.forEach(st => drawStroke(x, st)); x.restore(); }
+  for (let i = 0; i < cnt; i++) { x.save(); x.translate(0, i * PAGE_H); if (i) { x.strokeStyle = '#bbb'; x.lineWidth = 2; x.beginPath(); x.moveTo(0, 0); x.lineTo(PAGE_W, 0); x.stroke(); } else if (diagImg(q)) drawDiagram(x, q); q.pages[i].strokes.forEach(st => drawStroke(x, st)); x.restore(); }
   return { data: c.toDataURL('image/jpeg', 0.85).split(',')[1], pages: cnt, empty: q.pages.every(p => !p.strokes.length) };
 }
 function boxToMark(b, pages, type, note) {
@@ -955,7 +1124,7 @@ function boxToMark(b, pages, type, note) {
 function gradePrompt(q) {
   return `You are a careful, encouraging tutor grading a university student's handwritten work.
 Question: ${q.text}
-${q.answer ? 'Answer key: ' + q.answer + '\n' : ''}The images are: the question figure (only if there is one), then the student's handwritten work with all pages stacked top to bottom (the last image).
+${q.answer ? 'Answer key: ' + q.answer + '\n' : ''}The images are: the source page (only if there is one), then the student's page with all pages stacked top to bottom (the last image). A printed diagram at the top of the student's page is part of the question, not the student's work; only grade the handwriting.
 Judge both the method and the final answer. Respond ONLY with JSON:
 {"verdict": "correct" | "partial" | "incorrect" | "blank", "score": integer 0-100, "feedback": string, "marks": [{"box_2d": [ymin, xmin, ymax, xmax], "type": "wrong" | "right", "note": string}]}
 - feedback: 2 to 5 sentences to the student. Point to the first mistake and how to fix it without giving away the whole solution. If correct, confirm briefly and mention any faster method. Math in LaTeX between $...$ using \\frac for fractions. Do not use em dashes.
@@ -1002,6 +1171,7 @@ function record(q, status, score) { q.status = status; q.score = score; q.attemp
 async function askAI(kind, userText) {
   const s = curS(), q = curQ(); if (!q) return;
   const sid = s.id, qid = q.id; openPanel();
+  if (kind === 'hint' && q.hintReady && workEmpty(q)) { const hr = q.hintReady; q.hintReady = null; q.hints = (q.hints || 0) + 1; addMsg(q, { role: 'ai', text: hr.text, svg: hr.svg }); changed(); return; }
   if (userText) addMsg(q, { role: 'user', text: userText });
   const w = exportWork(q);
   const pend = addPending(kind === 'hint' ? 'Thinking of a hint...' : kind === 'solution' ? 'Writing a worked solution...' : 'Thinking...');
@@ -1024,13 +1194,9 @@ async function toggleMC() {
   if (!q.choices) {
     const b = $('#tbMC'); b.disabled = true; b.innerHTML = '<span class="spin"></span><span>Writing choices</span>';
     try {
-      const r = await gemini([{ text: `Write 4 multiple-choice options for this question. Exactly one is correct. Make the wrong options plausible common mistakes. Vary the option lengths, and do NOT make the correct option the longest or most detailed one.
-Question: ${q.text}
-${q.answer ? 'Correct answer: ' + q.answer + '\n' : ''}Respond ONLY with JSON: {"choices": [string, string, string, string], "correctIndex": integer}. Math in $...$ with \\frac for fractions.` }, ...qParts(q, s)], { temperature: 0.5 });
-      let ch = (r.choices || []).map(String).slice(0, 6); const ci = Math.round(+r.correctIndex);
-      if (ch.length < 2 || !(ci >= 0 && ci < ch.length)) throw new Error('The AI gave unusable options. Try again.');
-      const right = ch[ci]; ch = shuffle(ch);
-      const q2 = findQ(s.id, q.id) || q; q2.choices = ch; q2.correctIndex = ch.indexOf(right);
+      const r = await gemini([{ text: mcPrompt(q) }, ...qParts(q, s)], { temperature: 0.5 });
+      const q2 = findQ(s.id, q.id) || q;
+      if (!setChoices(q2, r.choices, r.correctIndex)) throw new Error('The tutor gave unusable options. Try again.');
     } catch (e) { toast(e.message); return; }
     finally { b.disabled = false; b.innerHTML = '<svg class="ico"><use href="#i-mc"/></svg><span>Choices</span>'; }
   }
@@ -1095,6 +1261,31 @@ function drawMarks(c, q, i) {
     c.restore();
   }
 }
+const DiagCache = new Map();
+function diagImg(q) {
+  if (!q.diagram || q.diagramHidden) return null;
+  let e = DiagCache.get(q.id);
+  if (!e || e.svg !== q.diagram) {
+    const img = new Image(); e = { svg: q.diagram, img, ready: false }; DiagCache.set(q.id, e);
+    img.onload = () => { e.ready = true; if (curQ() && curQ().id === q.id) render(); };
+    img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(q.diagram);
+  }
+  return e.ready ? e.img : null;
+}
+function diagBox(q) {
+  const m = /viewBox="\s*[-\d.]+\s+[-\d.]+\s+([\d.]+)\s+([\d.]+)/.exec(q.diagram || ''); const vw = m ? +m[1] : 800, vh = m ? +m[2] : 400;
+  const k = Math.min(820 / vw, 380 / vh); const w = vw * k, hh = vh * k; return { x: (PAGE_W - w) / 2, y: 36, w, h: hh };
+}
+function drawDiagram(c, q) {
+  if (q.diagram === undefined && Prep.busy.has(q.id + ':diagram')) {
+    c.save(); c.setLineDash([10, 8]); c.strokeStyle = '#C9CED8'; c.lineWidth = 2; c.strokeRect(80, 36, 840, 300); c.setLineDash([]);
+    c.fillStyle = '#8A93A6'; c.font = '22px "Atkinson Hyperlegible",-apple-system,sans-serif'; c.textAlign = 'center'; c.fillText('Drawing a diagram for this question', PAGE_W / 2, 196); c.restore(); return;
+  }
+  const img = diagImg(q); if (!img) return;
+  const b = diagBox(q);
+  c.save(); c.fillStyle = '#fff'; c.fillRect(b.x - 16, b.y - 12, b.w + 32, b.h + 24); c.strokeStyle = '#DCE0E6'; c.lineWidth = 1.5; c.strokeRect(b.x - 16, b.y - 12, b.w + 32, b.h + 24);
+  c.drawImage(img, b.x, b.y, b.w, b.h); c.restore();
+}
 function render() {
   if (!ctx) return; const q = curQ(); const d = Ink.dpr, v = Ink.view;
   ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, cvs.width, cvs.height); if (!q) return;
@@ -1107,6 +1298,7 @@ function render() {
     ctx.lineWidth = 1; ctx.strokeStyle = '#E4EFE7'; ctx.beginPath(); for (let g = 25; g < PAGE_W; g += 25) { if (g % 125) { ctx.moveTo(g, 0); ctx.lineTo(g, PAGE_H); } } for (let g = 25; g < PAGE_H; g += 25) { if (g % 125) { ctx.moveTo(0, g); ctx.lineTo(PAGE_W, g); } } ctx.stroke();
     ctx.strokeStyle = '#CFE2D5'; ctx.lineWidth = 1.4; ctx.beginPath(); for (let g = 125; g < PAGE_W; g += 125) { ctx.moveTo(g, 0); ctx.lineTo(g, PAGE_H); } for (let g = 125; g < PAGE_H; g += 125) { ctx.moveTo(0, g); ctx.lineTo(PAGE_W, g); } ctx.stroke();
     ctx.fillStyle = '#8A93A6'; ctx.font = '18px "Atkinson Hyperlegible",-apple-system,sans-serif'; ctx.textAlign = 'right'; ctx.fillText(`${i + 1} / ${q.pages.length}`, PAGE_W - 18, PAGE_H - 16); ctx.textAlign = 'left';
+    if (i === 0) drawDiagram(ctx, q);
     const sel = Ink.sel && Ink.sel.page === i ? Ink.sel : null;
     pg.strokes.forEach((st, j) => drawStroke(ctx, st, sel && sel.idxs.has(j) ? [sel.dx, sel.dy] : null));
     drawMarks(ctx, q, i);
@@ -1340,7 +1532,7 @@ function openProgress() {
   <h3>Every topic</h3><table class="st"><tr><th>Topic</th><th>Class</th><th>Tried</th><th>Right</th><th>Hints</th></tr>${rows.map(r => `<tr><td>${esc(r.topic)}</td><td class="muted">${esc(r.folder)}</td><td>${r.tried}/${r.total}</td><td>${bar(r)}</td><td>${r.hints}</td></tr>`).join('') || '<tr><td colspan="5" class="muted">No questions yet.</td></tr>'}</table>
   <div class="foot"><button data-x>Close</button></div>`, { wide: true });
   $('[data-x]', m).onclick = () => m.remove();
-  $('#prPractice', m).onclick = () => { m.remove(); newSessionModal({ title: 'Weak topics review', topic: weak.slice(0, 6).map(r => r.topic).join(', '), count: 10 }); };
+  $('#prPractice', m).onclick = () => { m.remove(); newSessionModal({ title: 'Weak topics review', topic: weak.slice(0, 6).map(r => r.topic).join(', '), opts: { order: 'easy' } }); };
   $('#prCoach', m).onclick = async () => {
     const out = $('#prCoachOut', m); out.innerHTML = '<p><span class="spin"></span>Reading your results</p>';
     try {
