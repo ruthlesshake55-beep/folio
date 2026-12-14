@@ -5,160 +5,236 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="theme-color" content="#1d2433">
+<meta name="apple-mobile-web-app-title" content="Folio">
+<meta name="theme-color" content="#F6F7F4">
 <title>Folio</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23F6D743'/%3E%3Cpath d='M10 24V8h12M10 16h9' stroke='%231B2440' stroke-width='3.2' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&display=swap">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.css">
 <script defer src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js"></script>
 <script defer src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/contrib/auto-render.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 <script async defer src="https://accounts.google.com/gsi/client"></script>
 <style>
-:root{--bg:#f4f5f8;--ink:#1d2433;--mut:#6b7385;--line:#dfe3ea;--acc:#3b6cf6;--good:#16a34a;--bad:#dc2626;--warn:#d97706;--bar:#1d2433;--bar2:#2c3549;--bar3:#3a4560}
+:root{
+  --desk:#F6F7F4;--sheet:#FFFFFF;--ink:#1B2440;--ink2:#56607A;--ink3:#8A93A6;--rule:#DCE0E6;--rule2:#ECEEF2;
+  --grid:#D5E6DA;--hl:#F6D743;--hl-soft:#FBEFA6;--red:#C8322B;--red-soft:#FBE9E7;--green:#2F7D4F;--green-soft:#E3F1E8;--amber:#A86B12;--amber-soft:#FBF0DA;--blue:#2E5BBA;--blue-soft:#E8EEFA;
+  --f:"Atkinson Hyperlegible",-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+  --hlswipe:linear-gradient(100deg,transparent 2%,var(--hl) 6%,var(--hl) 92%,transparent 98%);
+}
 *{box-sizing:border-box}
-html,body{margin:0;height:100%;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;color:var(--ink);background:var(--bg);-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;font-family:var(--f);font-size:16px;color:var(--ink);background:var(--desk);-webkit-tap-highlight-color:transparent;-webkit-font-smoothing:antialiased}
 body{overscroll-behavior:none;overflow:hidden}
-button{font:inherit;font-size:14px;color:inherit;cursor:pointer;border:1px solid var(--line);background:#fff;border-radius:10px;padding:8px 12px;-webkit-user-select:none;user-select:none}
-button.pri{background:var(--acc);border-color:var(--acc);color:#fff}
-button.danger{background:var(--bad);border-color:var(--bad);color:#fff}
-button.ghost{background:transparent;border-color:transparent}
-button:disabled{opacity:.5;cursor:default}
-input,select,textarea{font:inherit;font-size:15px;border:1px solid var(--line);border-radius:10px;padding:9px 11px;background:#fff;color:inherit;width:100%}
-input[type=range]{padding:0;border:0}
-input[type=checkbox]{width:auto}
-input[type=color]{padding:2px;height:34px;width:50px}
+::selection{background:var(--hl-soft)}
+button{font:inherit;font-size:15px;color:var(--ink);cursor:pointer;border:1px solid var(--rule);background:var(--sheet);border-radius:6px;padding:7px 12px;-webkit-user-select:none;user-select:none;line-height:1.25}
+button:hover{border-color:#c5cbd5}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,.srow:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+button:disabled{opacity:.4;cursor:default}
+button.mark{border-color:transparent;background:var(--hlswipe);font-weight:700}
+button.mark:hover{filter:brightness(.97)}
+button.plain{border-color:transparent;background:transparent}
+button.plain:hover{background:var(--rule2)}
+button.danger{border-color:var(--red);color:var(--red);background:var(--sheet)}
+button.danger.solid{background:var(--red);color:#fff}
+input,select,textarea{font:inherit;font-size:16px;border:1px solid var(--rule);border-radius:6px;padding:9px 11px;background:var(--sheet);color:var(--ink);width:100%}
+input[type=range]{padding:0;border:0;accent-color:var(--ink)}
+input[type=checkbox]{width:18px;height:18px;accent-color:var(--ink);flex-shrink:0;margin:0}
+input[type=color]{padding:2px;height:32px;width:44px}
 .hidden{display:none!important}
 .row{display:flex;gap:8px;align-items:center}
-.muted{color:var(--mut);font-size:13px}
+.muted{color:var(--ink2);font-size:14px}
+.ico{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;display:block;flex-shrink:0}
 .screen{display:flex;flex-direction:column;height:100%;height:100dvh}
-header.top{display:flex;align-items:center;gap:8px;padding:10px 16px;padding-top:max(10px,env(safe-area-inset-top));background:var(--bar);color:#fff}
-header.top .logo{font-weight:800;font-size:21px;letter-spacing:.3px;margin-right:auto}
-header.top button{background:var(--bar2);border-color:var(--bar3);color:#fff}
-.pill{font-size:13px;padding:6px 11px;border-radius:99px;background:var(--bar2);border:1px solid var(--bar3);color:#cfd6e4;cursor:pointer;white-space:nowrap}
-.pill.on{color:#86efac}.pill.err{color:#fca5a5}.pill.paused{color:#fde68a}
+.spin{display:inline-block;width:14px;height:14px;border:2px solid var(--rule);border-top-color:var(--ink);border-radius:50%;animation:sp .9s linear infinite;vertical-align:-2px;margin-right:8px}
+@keyframes sp{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.spin{animation-duration:3s}}
+
+/* ---------- home ---------- */
+.hbar{display:flex;align-items:center;gap:10px;padding:14px 24px;padding-top:max(14px,env(safe-area-inset-top));border-bottom:1px solid var(--rule);background:var(--sheet)}
+.logo{font-size:24px;font-weight:700;letter-spacing:-.01em;margin-right:auto;padding:0 6px;background:var(--hlswipe);line-height:1.15}
+.sync{font-size:14px;color:var(--ink2);display:flex;align-items:center;gap:7px;border:1px solid var(--rule);border-radius:99px;padding:6px 12px;background:var(--sheet);cursor:pointer;white-space:nowrap}
+.sync i{width:8px;height:8px;border-radius:50%;background:var(--ink3)}
+.sync.on i{background:var(--green)}.sync.err i{background:var(--red)}.sync.paused i{background:var(--amber)}.sync.busy i{background:var(--blue)}
 .homebody{flex:1;display:flex;min-height:0}
-aside.folders{width:240px;padding:14px;border-right:1px solid var(--line);overflow:auto;background:#fff;flex-shrink:0}
-aside h4{margin:4px 6px 10px;font-size:12px;text-transform:uppercase;color:var(--mut);letter-spacing:.06em}
-.fitem{display:flex;align-items:center;gap:9px;padding:9px 10px;border-radius:10px;cursor:pointer}
-.fitem:hover{background:#f6f7fa}
-.fitem.sel{background:#eef2ff;color:var(--acc);font-weight:600}
-.fitem .dot{width:10px;height:10px;border-radius:50%;flex-shrink:0}
-.fitem .cnt{margin-left:auto;color:var(--mut);font-size:12px}
-.fitem .ed{opacity:.5;padding:2px 6px;border:0;background:none;font-size:13px}
-main.sessions{flex:1;overflow:auto;padding:18px}
-.mhead{display:flex;align-items:center;gap:10px;margin-bottom:14px}
-.mhead h2{margin:0;font-size:22px;margin-right:auto}
-.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:14px}
-.scard{background:#fff;border:1px solid var(--line);border-radius:14px;padding:14px;cursor:pointer;display:flex;flex-direction:column;gap:8px;transition:box-shadow .15s}
-.scard:hover{box-shadow:0 6px 18px #0000000f}
-.scard h3{margin:0;font-size:16px}
-.meter{height:7px;background:#eceff4;border-radius:9px;overflow:hidden;display:flex}
-.meter>i{display:block;height:100%}
-.empty{padding:50px 20px;text-align:center;color:var(--mut)}
-.banner{background:#fffbeb;border:1px solid #fde68a;color:#92400e;padding:10px 14px;border-radius:12px;margin-bottom:14px;display:flex;gap:10px;align-items:center}
-/* study */
-.tbar{display:flex;align-items:center;gap:6px;padding:6px 8px;padding-top:max(6px,env(safe-area-inset-top));background:var(--bar);color:#fff;min-height:58px;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;flex-shrink:0}
+aside.folders{width:250px;padding:20px 14px;border-right:1px solid var(--rule);overflow:auto;flex-shrink:0}
+aside .ah{font-size:14px;color:var(--ink2);margin:0 10px 8px}
+.fitem{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:6px;cursor:pointer;font-size:16px}
+.fitem:hover{background:var(--rule2)}
+.fitem.sel{font-weight:700;background:var(--sheet);box-shadow:inset 0 0 0 1px var(--rule)}
+.fitem .tab{width:5px;height:20px;border-radius:2px;flex-shrink:0}
+.fitem .cnt{margin-left:auto;color:var(--ink3);font-size:14px;font-variant-numeric:tabular-nums}
+.fitem .ed{padding:2px 6px;border:0;background:none;color:var(--ink3)}
+.newf{margin:10px 10px 0;color:var(--ink2);border-style:dashed;width:calc(100% - 20px)}
+main.sessions{flex:1;overflow:auto;padding:28px 32px 60px}
+.mhead{display:flex;align-items:flex-end;gap:12px;margin:0 auto 18px;max-width:980px}
+.mhead h1{margin:0;font-size:30px;line-height:1.1;letter-spacing:-.015em;margin-right:auto}
+.mhead .muted{display:block;margin-top:6px}
+.slist{max-width:980px;margin:0 auto;background:var(--sheet);border:1px solid var(--rule);border-radius:8px}
+.srow{display:grid;grid-template-columns:6px 1fr auto auto;gap:16px;align-items:center;padding:16px 18px 16px 0;border-bottom:1px solid var(--rule2);cursor:pointer}
+.srow:last-child{border-bottom:0}
+.srow:hover{background:#FAFBF9}
+.srow .tab{align-self:stretch;border-radius:0 3px 3px 0}
+.srow h3{margin:0 0 4px;font-size:18px;line-height:1.25}
+.srow .meta{color:var(--ink2);font-size:14px}
+.qstrip{display:flex;flex-wrap:wrap;gap:3px;max-width:260px;justify-content:flex-end}
+.qstrip b{width:11px;height:11px;border-radius:2px;background:var(--rule2);box-shadow:inset 0 0 0 1px var(--rule)}
+.qstrip b.correct{background:var(--green);box-shadow:none}.qstrip b.partial{background:#D9A441;box-shadow:none}.qstrip b.incorrect,.qstrip b.blank{background:var(--red);box-shadow:none}
+.score{font-size:20px;font-weight:700;font-variant-numeric:tabular-nums;min-width:56px;text-align:right}
+.score small{display:block;font-size:13px;font-weight:400;color:var(--ink2)}
+.empty{max-width:520px;margin:60px auto;text-align:left}
+.empty h2{font-size:24px;margin:0 0 8px}
+.empty p{color:var(--ink2);line-height:1.5;margin:0 0 18px}
+.notice{max-width:980px;margin:0 auto 18px;border-left:4px solid var(--hl);background:var(--sheet);padding:12px 16px;border-radius:0 6px 6px 0;display:flex;gap:14px;align-items:center;box-shadow:inset 0 0 0 1px var(--rule)}
+.notice span{flex:1;line-height:1.45}
+
+/* ---------- study ---------- */
+.tbar{display:flex;align-items:center;gap:4px;padding:6px 10px;padding-top:max(6px,env(safe-area-inset-top));background:var(--sheet);border-bottom:1px solid var(--rule);min-height:58px;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;flex-shrink:0}
 .tbar::-webkit-scrollbar{display:none}
-.tbar button{background:var(--bar2);border-color:var(--bar3);color:#fff;padding:8px 9px;white-space:nowrap;flex-shrink:0}
-.tbar button.on{background:var(--acc);border-color:var(--acc)}
-.tbar button.go{background:var(--good);border-color:var(--good);font-weight:600}
-.tbar .sep{width:1px;height:30px;background:var(--bar3);margin:0 3px;flex-shrink:0}
-.qnav{display:flex;align-items:center;gap:6px;flex:1 0 auto;justify-content:center}
-.qprog{display:flex;flex-direction:column;gap:5px;width:150px}
-.qprog .lbl{font-size:13px;text-align:center;white-space:nowrap}
-.qprog .meter{background:var(--bar3)}
-.sw{width:18px;height:18px;border-radius:50%;border:2px solid #ffffff55;display:inline-block;vertical-align:middle}
+.tbar button{border-color:transparent;background:transparent;padding:8px;display:flex;align-items:center;gap:6px;white-space:nowrap;flex-shrink:0;border-radius:6px}
+.tbar button:hover{background:var(--rule2)}
+.tbar button.on{background:var(--hlswipe)}
+.tbar button.txt{padding:8px 12px;border-color:var(--rule);background:var(--sheet)}
+.tbar button.mark{background:var(--hlswipe);border-color:transparent;padding:8px 14px}
+.tbar .sep{width:1px;height:28px;background:var(--rule);margin:0 6px;flex-shrink:0}
+.penbtn{gap:8px!important}
+.penbtn .dot{border-radius:50%;background:var(--ink);flex-shrink:0}
+.qnav{display:flex;align-items:center;gap:6px;flex:1 0 auto;justify-content:center;padding:0 8px}
+.qprog{display:flex;flex-direction:column;gap:5px;width:190px;cursor:default}
+.qprog .lbl>span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:120px;color:var(--ink2)}
+.qprog .lbl{font-size:14px;display:flex;justify-content:space-between;font-variant-numeric:tabular-nums}
+.qprog .lbl b{font-weight:700}
+.qprog .qstrip{max-width:none;justify-content:flex-start;flex-wrap:nowrap;gap:2px}
+.qprog .qstrip b{flex:1;height:6px;width:auto;border-radius:1px}
+.qprog .qstrip b.cur{box-shadow:0 0 0 1.5px var(--ink)}
+.qstrip b.pend{background:transparent;box-shadow:inset 0 0 0 1px var(--rule);outline:1px dashed var(--ink3);outline-offset:-1px}
+.qprog .lbl .spin{width:11px;height:11px;margin-right:5px;border-width:1.5px}
+.qprog .lbl a{color:var(--red)}
 .studybody{flex:1;display:flex;min-height:0;position:relative}
 .work{flex:1;position:relative;display:flex;flex-direction:column;min-width:0}
-.qcard{background:#fff;border-bottom:1px solid var(--line);padding:12px 16px;max-height:40%;overflow:auto;font-size:17px;line-height:1.55;flex-shrink:0}
-.qcard.min .qbody{display:none}
-.qcard img{max-width:100%;max-height:320px;border:1px solid var(--line);border-radius:8px;margin-top:8px;display:block}
-.qtop{display:flex;gap:8px;align-items:center;margin-bottom:4px;flex-wrap:wrap}
+.qcard{background:var(--sheet);border-bottom:1px solid var(--rule);padding:14px 22px 16px;max-height:42%;overflow:auto;flex-shrink:0}
+.qtop{display:flex;gap:10px;align-items:center;margin-bottom:6px}
+.qtop .qn{font-weight:700;font-size:15px}
+.qtop .topic{font-size:14px;color:var(--ink2)}
 .qtop .sp{margin-left:auto}
-.qtop button{padding:4px 10px;font-size:13px}
-.badge{font-size:12px;padding:3px 9px;border-radius:99px;background:#eef2ff;color:var(--acc);font-weight:600}
-.badge.correct{background:#dcfce7;color:var(--good)}.badge.incorrect,.badge.blank{background:#fee2e2;color:var(--bad)}.badge.partial{background:#fef3c7;color:var(--warn)}.badge.new{background:#f1f5f9;color:var(--mut)}
-.choices{display:grid;gap:8px;margin-top:10px}
-.choice{text-align:left;padding:10px 12px;font-size:15px;display:flex;gap:10px}
-.choice b{color:var(--mut)}
-.choice.sel{border-color:var(--acc);background:#eef2ff}
-.choice.right{border-color:var(--good);background:#dcfce7}
-.choice.wrong{border-color:var(--bad);background:#fee2e2}
-.canvaswrap{flex:1;position:relative;overflow:hidden;background:#e4e7ec}
+.qtop button{padding:4px 10px;font-size:14px}
+.status{font-size:14px;font-weight:700;padding:1px 8px;border-radius:4px}
+.status.new{color:var(--ink3);font-weight:400;padding:0}
+.status.correct{color:var(--green);background:var(--green-soft)}.status.partial{color:var(--amber);background:var(--amber-soft)}.status.incorrect,.status.blank{color:var(--red);background:var(--red-soft)}
+.qtext{font-size:19px;line-height:1.55;max-width:75ch}
+.qcard.min .qbody{display:none}
+.qcard img{max-width:100%;max-height:320px;border:1px solid var(--rule);border-radius:4px;margin-top:10px;display:block}
+.choices{display:grid;gap:8px;margin-top:12px;max-width:75ch}
+.choice{text-align:left;padding:10px 12px;font-size:17px;display:flex;gap:12px;align-items:baseline}
+.choice b{color:var(--ink2);min-width:14px}
+.choice.sel{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
+.choice.right{border-color:var(--green);background:var(--green-soft)}
+.choice.wrong{border-color:var(--red);background:var(--red-soft)}
+.canvaswrap{flex:1;position:relative;overflow:hidden;background:#E9ECEA}
 .canvaswrap canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
-.floaty{position:absolute;right:12px;bottom:max(12px,env(safe-area-inset-bottom));display:flex;gap:6px;align-items:center;background:#ffffffee;padding:6px;border-radius:12px;border:1px solid var(--line);box-shadow:0 4px 14px #0001}
-.floaty button{padding:6px 10px}
-#zoomLbl{min-width:58px}
+.floaty{position:absolute;right:14px;bottom:max(14px,env(safe-area-inset-bottom));display:flex;gap:2px;align-items:center;background:var(--sheet);padding:4px;border-radius:8px;border:1px solid var(--rule);box-shadow:0 2px 8px rgba(27,36,64,.08)}
+.floaty button{padding:6px 9px;border-color:transparent;font-size:14px}
+.floaty button:hover{background:var(--rule2)}
+.floaty .sep{width:1px;height:20px;background:var(--rule);margin:0 3px}
+#zoomLbl{min-width:56px;font-variant-numeric:tabular-nums}
 .selbar{position:absolute;display:flex;gap:6px;z-index:5}
-.selbar button{box-shadow:0 3px 10px #0002;padding:6px 10px}
-.panel{width:340px;border-left:1px solid var(--line);background:#fff;display:flex;flex-direction:column;min-height:0;flex-shrink:0}
+.selbar button{box-shadow:0 2px 8px rgba(27,36,64,.15);padding:6px 12px;font-size:14px}
+.panel{width:360px;border-left:1px solid var(--rule);background:var(--sheet);display:flex;flex-direction:column;min-height:0;flex-shrink:0}
 .panel.closed{display:none}
-.phead{display:flex;gap:6px;padding:10px;border-bottom:1px solid var(--line);flex-wrap:wrap;align-items:center}
-.phead b{margin-right:auto}
-.phead button{padding:6px 10px;font-size:13px}
-.msgs{flex:1;overflow:auto;padding:12px;display:flex;flex-direction:column;gap:10px}
-.msg{padding:10px 12px;border-radius:12px;background:#f3f5f9;line-height:1.5;font-size:15px;overflow-wrap:anywhere}
-.msg.user{background:#eef2ff;align-self:flex-end;max-width:88%}
-.msg.err{background:#fef2f2;color:#991b1b}
-.msg .svgbox{margin-top:8px;background:#fff;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.phead{display:flex;gap:4px;padding:10px 12px;border-bottom:1px solid var(--rule);align-items:center}
+.phead h2{font-size:17px;margin:0 auto 0 4px}
+.phead button{padding:5px 10px;font-size:14px}
+.msgs{flex:1;overflow:auto;padding:16px 16px 8px;display:flex;flex-direction:column;gap:14px}
+.msg{line-height:1.55;font-size:16px;overflow-wrap:anywhere;padding-left:12px;border-left:3px solid var(--rule)}
+.msg.ai{border-left-color:var(--blue)}
+.msg.user{align-self:flex-end;max-width:88%;background:var(--rule2);padding:8px 12px;border:0;border-radius:8px 8px 2px 8px}
+.msg.err{border-left-color:var(--red);color:var(--red)}
+.msg.v-correct{border-left-color:var(--green)}.msg.v-partial{border-left-color:#D9A441}.msg.v-incorrect,.msg.v-blank{border-left-color:var(--red)}
+.msg .vt{font-weight:700;margin-bottom:2px}
+.msg .vt.correct{color:var(--green)}.msg .vt.incorrect,.msg .vt.blank{color:var(--red)}.msg .vt.partial{color:var(--amber)}
+.msg .who{font-size:13px;color:var(--ink3);margin-bottom:2px}
+.msg .svgbox{margin-top:10px;background:#fff;border:1px solid var(--rule);border-radius:6px;overflow:hidden}
 .msg .svgbox svg{width:100%;height:auto;display:block}
-.msg .vt{font-weight:700;margin-bottom:4px}
-.msg .vt.correct{color:var(--good)}.msg .vt.incorrect,.msg .vt.blank{color:var(--bad)}.msg .vt.partial{color:var(--warn)}
-.msg ul{margin:4px 0;padding-left:20px}
-.katex-display{overflow-x:auto;overflow-y:hidden}
-.pinput{display:flex;gap:6px;padding:10px;border-top:1px solid var(--line);padding-bottom:max(10px,env(safe-area-inset-bottom))}
+.msg ul,.msg ol{margin:4px 0;padding-left:22px}.msg li{margin:2px 0}
+.intro{color:var(--ink2);line-height:1.55;font-size:15px}
+.intro p{margin:0 0 10px}
+.katex-display{overflow-x:auto;overflow-y:hidden;margin:.6em 0}
+.pinput{display:flex;gap:6px;padding:10px 12px;border-top:1px solid var(--rule);padding-bottom:max(10px,env(safe-area-inset-bottom))}
 .pinput textarea{resize:none;height:46px}
-.pop{position:fixed;z-index:50;background:#fff;color:var(--ink);border:1px solid var(--line);border-radius:14px;padding:14px;box-shadow:0 14px 34px #0003;width:300px}
-.pop label{display:flex;justify-content:space-between;font-size:13px;color:var(--mut);margin:10px 0 4px}
+.pop{position:fixed;z-index:50;background:var(--sheet);border:1px solid var(--rule);border-radius:8px;padding:16px;box-shadow:0 10px 30px rgba(27,36,64,.16);width:300px}
+.pop label{display:flex;justify-content:space-between;font-size:14px;color:var(--ink2);margin:12px 0 6px}
+.pop label:first-child{margin-top:0}
 .pop .sws{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
-.pop .sws span{width:28px;height:28px;border-radius:50%;cursor:pointer;border:3px solid #fff;box-shadow:0 0 0 1px var(--line)}
-.pop .sws span.sel{box-shadow:0 0 0 2px var(--acc)}
-.pop .chk{display:flex;gap:8px;align-items:center;margin-top:8px;font-size:14px;color:var(--ink)}
-.modalbg{position:fixed;inset:0;background:#0007;z-index:60;display:flex;align-items:center;justify-content:center;padding:16px}
-.modal{background:#fff;border-radius:16px;max-width:580px;width:100%;max-height:92vh;overflow:auto;padding:20px}
-.modal h2{margin:0 0 10px}
-.modal h3{margin:18px 0 6px}
-.modal label{display:block;font-size:13px;color:var(--mut);margin:12px 0 5px}
-.modal .foot{display:flex;gap:8px;justify-content:flex-end;margin-top:16px;flex-wrap:wrap}
-.tabs{display:flex;gap:6px;margin-top:14px;flex-wrap:wrap}
-.tabs button.on{background:var(--ink);color:#fff;border-color:var(--ink)}
-table.st{width:100%;border-collapse:collapse;font-size:14px}
-table.st td,table.st th{padding:8px 6px;border-bottom:1px solid var(--line);text-align:left}
-.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px;margin:10px 0}
-.kpi{background:#f6f7fa;border-radius:12px;padding:12px}
-.kpi b{display:block;font-size:22px}
-.toast{position:fixed;left:50%;top:72px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:11px 16px;border-radius:12px;z-index:90;max-width:90vw;font-size:14px;box-shadow:0 8px 20px #0003}
-.spin{display:inline-block;width:14px;height:14px;border:2px solid #3b6cf633;border-top-color:var(--acc);border-radius:50%;animation:sp 1s linear infinite;vertical-align:-2px;margin-right:6px}
-@keyframes sp{to{transform:rotate(360deg)}}
-code.k{background:#f1f5f9;padding:2px 6px;border-radius:6px;font-size:13px;word-break:break-all}
-@media (max-width:900px){.panel{position:absolute;right:0;top:0;bottom:0;width:min(370px,92%);z-index:20;box-shadow:-10px 0 24px #0002}}
-@media (max-width:1300px){#syncPill2{display:none}}
-@media (max-width:640px){aside.folders{display:none}}
+.pop .sws span{width:28px;height:28px;border-radius:50%;cursor:pointer;border:3px solid #fff;box-shadow:0 0 0 1px var(--rule)}
+.pop .sws span.sel{box-shadow:0 0 0 2px var(--ink)}
+.chk{display:flex;gap:10px;align-items:flex-start;margin-top:12px;font-size:15px;line-height:1.35;cursor:pointer}
+.pop hr{border:0;border-top:1px solid var(--rule);margin:14px 0 4px}
+.modalbg{position:fixed;inset:0;background:rgba(27,36,64,.38);z-index:60;display:flex;align-items:center;justify-content:center;padding:16px}
+.modal{background:var(--sheet);border-radius:10px;max-width:580px;width:100%;max-height:92vh;overflow:auto;padding:24px;box-shadow:0 20px 50px rgba(27,36,64,.25)}
+.modal h2{margin:0 0 6px;font-size:24px;letter-spacing:-.01em}
+.modal h3{margin:24px 0 6px;font-size:17px}
+.modal p{line-height:1.5}
+.modal label{display:block;font-size:14px;color:var(--ink2);margin:14px 0 6px}
+.modal .foot{display:flex;gap:8px;justify-content:flex-end;margin-top:22px;flex-wrap:wrap}
+.tabs{display:flex;gap:0;margin-top:18px;border-bottom:1px solid var(--rule)}
+.tabs button{border:0;border-radius:0;background:none;padding:9px 14px;color:var(--ink2);border-bottom:3px solid transparent;margin-bottom:-1px}
+.tabs button.on{color:var(--ink);font-weight:700;border-bottom-color:var(--hl)}
+table.st{width:100%;border-collapse:collapse;font-size:15px}
+table.st td,table.st th{padding:9px 8px;border-bottom:1px solid var(--rule2);text-align:left}
+table.st th{font-weight:400;color:var(--ink2);font-size:14px}
+.bar{height:8px;width:120px;background:var(--rule2);border-radius:1px;overflow:hidden;display:inline-block;vertical-align:middle;margin-right:8px}
+.bar i{display:block;height:100%}
+.kpis{display:flex;gap:28px;margin:14px 0 4px;flex-wrap:wrap}
+.kpi b{display:block;font-size:30px;line-height:1.1;font-variant-numeric:tabular-nums}
+.kpi span{color:var(--ink2);font-size:14px}
+.weak{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 14px}
+.weak span{background:var(--red-soft);color:var(--red);padding:3px 10px;border-radius:4px;font-size:15px}
+.toast{position:fixed;left:50%;top:70px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 16px;border-radius:6px;z-index:90;max-width:90vw;font-size:15px;box-shadow:0 8px 20px rgba(27,36,64,.25)}
+code.k{background:var(--rule2);padding:2px 6px;border-radius:4px;font-size:14px;word-break:break-all}
+@media (max-width:1300px){#syncPill2{display:none}#tbHome span{display:none}}
+@media (max-width:900px){.panel{position:absolute;right:0;top:0;bottom:0;width:min(360px,92%);z-index:20;box-shadow:-10px 0 30px rgba(27,36,64,.15)}}
+@media (max-width:760px){aside.folders{display:none}main.sessions{padding:20px 14px}.srow{grid-template-columns:6px 1fr auto}.srow .qstrip{display:none}.hbar{padding:12px 14px}}
 </style>
 </head>
 <body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-home" viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></symbol>
+  <symbol id="i-pen" viewBox="0 0 24 24"><path d="M4 20l1.2-4.6L16.4 4.2a2 2 0 0 1 2.8 0l.6.6a2 2 0 0 1 0 2.8L8.6 18.8z"/><path d="M14.5 6l3.5 3.5"/></symbol>
+  <symbol id="i-hl" viewBox="0 0 24 24"><path d="M9 14l-3 3v3h6l1-1"/><path d="M9 14l6.5-9.5a1.8 1.8 0 0 1 2.6-.4l1.8 1.3a1.8 1.8 0 0 1 .4 2.5L13 17z"/><path d="M4 21h16"/></symbol>
+  <symbol id="i-eraser" viewBox="0 0 24 24"><path d="M8.5 20H20"/><path d="M5.3 14.7l8.4-8.4a2 2 0 0 1 2.8 0l3.2 3.2a2 2 0 0 1 0 2.8L12 20H8.5l-3.2-3.2a1.5 1.5 0 0 1 0-2.1z"/><path d="M9.5 10.5l5 5"/></symbol>
+  <symbol id="i-lasso" viewBox="0 0 24 24"><path d="M7 17.5C4.6 16.3 3 14.4 3 12c0-4 4-7 9-7s9 3 9 7-4 7-9 7c-.9 0-1.8-.1-2.6-.3" stroke-dasharray="3 2.6"/><path d="M8 17a2 2 0 1 0 0 .1M7 19c0 1.5-.8 2.5-2 3"/></symbol>
+  <symbol id="i-undo" viewBox="0 0 24 24"><path d="M9 14L4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></symbol>
+  <symbol id="i-redo" viewBox="0 0 24 24"><path d="M15 14l5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/></symbol>
+  <symbol id="i-left" viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></symbol>
+  <symbol id="i-right" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></symbol>
+  <symbol id="i-panel" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M15 4v16"/></symbol>
+  <symbol id="i-hint" viewBox="0 0 24 24"><path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2V16h5v-.1c0-.8.4-1.5 1-2A6 6 0 0 0 12 3z"/></symbol>
+  <symbol id="i-mc" viewBox="0 0 24 24"><circle cx="5.5" cy="6.5" r="2"/><circle cx="5.5" cy="17.5" r="2"/><path d="M10 6.5h10M10 17.5h10"/><circle cx="5.5" cy="6.5" r=".6" fill="currentColor"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M4.5 12.5l5 5L20 7"/></symbol>
+</svg>
 
 <!-- HOME -->
 <div id="home" class="screen">
-  <header class="top">
+  <header class="hbar">
     <div class="logo">Folio</div>
-    <span class="pill" id="syncPill" title="Google Drive sync">Drive: off</span>
+    <span class="sync" id="syncPill" role="button" tabindex="0"><i></i><span>Drive</span></span>
     <button id="btnProgress">Progress</button>
     <button id="btnSettings">Settings</button>
   </header>
   <div class="homebody">
     <aside class="folders">
-      <h4>Classes</h4>
+      <div class="ah">Classes</div>
       <div id="folderList"></div>
-      <button style="width:100%;margin-top:10px" id="btnNewFolder">+ New class folder</button>
+      <button class="newf" id="btnNewFolder">Add a class</button>
     </aside>
     <main class="sessions">
       <div id="homeBanner"></div>
       <div class="mhead">
-        <h2 id="folderTitle">All sessions</h2>
+        <div style="margin-right:auto"><h1 id="folderTitle">All sessions</h1><span class="muted" id="folderSub"></span></div>
         <select id="folderMobile" style="width:auto;display:none"></select>
-        <button class="pri" id="btnNewSession">+ New session</button>
+        <button class="mark" id="btnNewSession">New session</button>
       </div>
-      <div id="sessionGrid" class="grid"></div>
+      <div id="sessionGrid"></div>
     </main>
   </div>
 </div>
@@ -166,26 +242,26 @@ code.k{background:#f1f5f9;padding:2px 6px;border-radius:6px;font-size:13px;word-
 <!-- STUDY -->
 <div id="study" class="screen hidden">
   <div class="tbar" id="tbar">
-    <button id="tbHome" title="Back to sessions">&#8249;</button>
+    <button id="tbHome" title="Back to your sessions" aria-label="Back to your sessions"><svg class="ico"><use href="#i-home"/></svg><span>Sessions</span></button>
     <div class="sep"></div>
-    <button id="tbPen" title="Pencil thickness, stabilization and colour"><span class="sw" id="penSw"></span> <span id="penLbl">Pen</span> &#9662;</button>
-    <button data-tool="pen" class="on" title="Pen (P)">&#9998;</button>
-    <button data-tool="hl" title="Highlighter (H)">&#9646; HL</button>
-    <button data-tool="eraser" title="Eraser (E)">Erase</button>
-    <button data-tool="lasso" title="Lasso select (L)">Lasso</button>
-    <button id="tbUndo" title="Undo (two-finger tap)">&#8630;</button>
-    <button id="tbRedo" title="Redo (three-finger tap)">&#8631;</button>
+    <button id="tbPen" class="penbtn" title="Pencil thickness, stabilization and colour" aria-label="Pencil settings"><span class="dot" id="penSw"></span><span id="penLbl">3</span></button>
+    <button data-tool="pen" class="on" title="Pen (P)" aria-label="Pen"><svg class="ico"><use href="#i-pen"/></svg></button>
+    <button data-tool="hl" title="Highlighter (H)" aria-label="Highlighter"><svg class="ico"><use href="#i-hl"/></svg></button>
+    <button data-tool="eraser" title="Eraser (E)" aria-label="Eraser"><svg class="ico"><use href="#i-eraser"/></svg></button>
+    <button data-tool="lasso" title="Lasso: circle ink to move or delete it (L)" aria-label="Lasso"><svg class="ico"><use href="#i-lasso"/></svg></button>
+    <button id="tbUndo" title="Undo (two-finger tap)" aria-label="Undo"><svg class="ico"><use href="#i-undo"/></svg></button>
+    <button id="tbRedo" title="Redo (three-finger tap)" aria-label="Redo"><svg class="ico"><use href="#i-redo"/></svg></button>
     <div class="qnav">
-      <button id="tbPrev" title="Previous question">&#8249; Prev</button>
-      <div class="qprog"><div class="lbl" id="qLbl">Question 1 of 1</div><div class="meter" id="qMeter"></div></div>
-      <button id="tbCheck" class="go" title="Check answer">Check answer</button>
-      <button id="tbNext" title="Next question">Next &#8250;</button>
+      <button id="tbPrev" class="txt" title="Previous question" aria-label="Previous question"><svg class="ico"><use href="#i-left"/></svg></button>
+      <div class="qprog"><div class="lbl" id="qLbl"></div><div class="qstrip" id="qStrip"></div></div>
+      <button id="tbCheck" class="mark" title="Grade your handwritten work"><svg class="ico"><use href="#i-check"/></svg><span>Check answer</span></button>
+      <button id="tbNext" class="txt" title="Next question" aria-label="Next question"><svg class="ico"><use href="#i-right"/></svg></button>
     </div>
     <div class="sep"></div>
-    <button id="tbPanel" class="on" title="Open or close the AI panel">AI panel</button>
-    <button id="tbHint" title="Ask AI for a hint">Hint</button>
-    <button id="tbMC" title="Switch to multiple choice">Multi-choice</button>
-    <span class="pill" id="syncPill2" title="Google Drive sync">Drive</span>
+    <button id="tbHint" title="Ask the tutor for a hint"><svg class="ico"><use href="#i-hint"/></svg><span>Hint</span></button>
+    <button id="tbMC" title="Answer as multiple choice instead"><svg class="ico"><use href="#i-mc"/></svg><span>Choices</span></button>
+    <button id="tbPanel" class="on" title="Show or hide the tutor" aria-label="Show or hide the tutor"><svg class="ico"><use href="#i-panel"/></svg></button>
+    <span class="sync" id="syncPill2" role="button" tabindex="0" style="margin-left:6px"><i></i><span>Drive</span></span>
   </div>
   <div class="studybody">
     <div class="work">
@@ -195,18 +271,19 @@ code.k{background:#f1f5f9;padding:2px 6px;border-radius:6px;font-size:13px;word-
         <canvas id="live"></canvas>
         <div class="selbar hidden" id="selbar"><button id="selDel" class="danger">Delete</button><button id="selDone">Done</button></div>
         <div class="floaty">
-          <button id="zOut" title="Zoom out">&minus;</button>
-          <button id="zoomLbl" title="Fit to width">100%</button>
-          <button id="zIn" title="Zoom in">+</button>
-          <button id="addPage" title="Add a page to this question">+ Page</button>
-          <button id="clearWork" title="Clear all work on this question">Clear</button>
+          <button id="zOut" title="Zoom out" aria-label="Zoom out">&minus;</button>
+          <button id="zoomLbl" title="Fit page to width">100%</button>
+          <button id="zIn" title="Zoom in" aria-label="Zoom in">+</button>
+          <span class="sep"></span>
+          <button id="addPage" title="Add a page to this question">Add page</button>
+          <button id="clearWork" title="Clear all handwriting on this question">Clear</button>
         </div>
       </div>
     </div>
     <div class="panel" id="panel">
-      <div class="phead"><b>AI tutor</b><button id="pSolution">Full solution</button><button id="pClearMarks">Clear marks</button><button id="pClose">&#10005;</button></div>
+      <div class="phead"><h2>Tutor</h2><button id="pSolution">Worked solution</button><button id="pClearMarks">Clear marks</button><button id="pClose" class="plain" aria-label="Close tutor">&#10005;</button></div>
       <div class="msgs" id="msgs"></div>
-      <div class="pinput"><textarea id="chatIn" placeholder="Ask about this question..."></textarea><button class="pri" id="chatSend">Send</button></div>
+      <div class="pinput"><textarea id="chatIn" placeholder="Ask about this question"></textarea><button class="mark" id="chatSend">Send</button></div>
     </div>
   </div>
 </div>
@@ -292,8 +369,9 @@ const Drive = { token: null, exp: 0, fileId: null, client: null, cid: null };
 let syncing = false, syncAgain = false, syncT = 0, lastSync = 0;
 const tokenOk = () => Drive.token && Date.now() < Drive.exp;
 function setSync(state, extra = '') {
-  const txt = { off: 'Drive: not connected', paused: 'Drive: tap to resume', syncing: 'Drive: syncing...', on: 'Drive: synced' + (extra ? ' ' + extra : ''), err: 'Drive: ' + (extra || 'error'), expired: 'Drive: tap to reconnect' }[state] || state;
-  for (const p of [$('#syncPill'), $('#syncPill2')]) { p.textContent = txt; p.className = 'pill ' + (state === 'on' ? 'on' : state === 'err' ? 'err' : (state === 'paused' || state === 'expired') ? 'paused' : ''); }
+  const txt = { off: 'Connect Drive', paused: 'Resume sync', syncing: 'Syncing', on: 'Saved to Drive', err: 'Sync failed', expired: 'Reconnect Drive' }[state] || state;
+  const cls = { on: 'on', err: 'err', paused: 'paused', expired: 'paused', syncing: 'busy' }[state] || '';
+  for (const p of [$('#syncPill'), $('#syncPill2')]) { p.className = 'sync ' + cls; p.querySelector('span').textContent = txt; p.title = state === 'on' && extra ? 'Last saved to Google Drive at ' + extra : state === 'err' ? 'Google Drive: ' + extra : 'Google Drive sync'; }
   Drive.state = state; renderBanner();
 }
 function gisReady() { return !!(window.google && google.accounts && google.accounts.oauth2); }
@@ -459,14 +537,15 @@ function cleanSvg(svg) {
 
 /* ========== math/markdown rendering ========== */
 function mdHtml(t) {
-  const lines = esc(t).split('\n'); let out = '', inList = false;
+  const lines = esc(t).split('\n'); let out = '', list = null;
+  const close = () => { if (list) { out += `</${list}>`; list = null; } };
   for (const ln of lines) {
-    const m = /^\s*(?:[-*]|\d+[.)])\s+(.*)$/.exec(ln);
-    if (m) { if (!inList) { out += '<ul>'; inList = true; } out += '<li>' + m[1] + '</li>'; continue; }
-    if (inList) { out += '</ul>'; inList = false; }
-    out += ln + '<br>';
+    const ul = /^\s*[-*]\s+(.*)$/.exec(ln), ol = /^\s*\d+[.)]\s+(.*)$/.exec(ln);
+    const m = ul || ol, kind = ul ? 'ul' : 'ol';
+    if (m) { if (list !== kind) { close(); out += `<${kind}>`; list = kind; } out += '<li>' + m[1] + '</li>'; continue; }
+    close(); out += ln + '<br>';
   }
-  if (inList) out += '</ul>';
+  close();
   return out.replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/(<br>)+$/, '');
 }
 function typeset(el) {
@@ -483,37 +562,45 @@ function qStats(s) {
   for (const q of s.questions) { if (q.status === 'correct') c++; else if (q.status === 'partial') p++; else if (q.status === 'incorrect' || q.status === 'blank') w++; }
   return { n, c, p, w, done: c + p + w };
 }
-function meterHtml(st) {
-  if (!st.n) return '<div class="meter"></div>';
-  const pc = x => (100 * x / st.n).toFixed(1) + '%';
-  return `<div class="meter"><i style="width:${pc(st.c)};background:var(--good)"></i><i style="width:${pc(st.p)};background:var(--warn)"></i><i style="width:${pc(st.w)};background:var(--bad)"></i></div>`;
-}
+function qstripHtml(s, curIdx = -1) { const L = Loading[s.id]; const pend = L ? (L.expected ? Math.max(0, L.expected - s.questions.length) : 1) : 0; return s.questions.map((q, i) => `<b class="${q.status}${i === curIdx ? ' cur' : ''}" title="Question ${i + 1}: ${({ new: 'not tried', correct: 'correct', partial: 'partly right', incorrect: 'incorrect', blank: 'incorrect' })[q.status] || ''}"></b>`).join('') + '<b class="pend" title="Still loading"></b>'.repeat(pend); }
 function renderHome() {
   const fl = $('#folderList');
-  const cnt = id => W.sessions.filter(s => id === 'all' ? true : id === 'none' ? !folderById(s.folderId) : s.folderId === id).length;
-  const items = [{ id: 'all', name: 'All sessions', color: '#94a3b8' }, ...W.folders.slice().sort((a, b) => a.name.localeCompare(b.name)), { id: 'none', name: 'Unfiled', color: '#cbd5e1' }];
+  const inF = (s, id) => id === 'all' ? true : id === 'none' ? !folderById(s.folderId) : s.folderId === id;
+  const cnt = id => W.sessions.filter(s => inF(s, id)).length;
+  const items = [{ id: 'all', name: 'All sessions', color: 'transparent' }, ...W.folders.slice().sort((a, b) => a.name.localeCompare(b.name)), { id: 'none', name: 'Unfiled', color: '#C9CED8' }];
   if (curFolder !== 'all' && curFolder !== 'none' && !folderById(curFolder)) curFolder = 'all';
-  fl.innerHTML = items.map(f => `<div class="fitem ${curFolder === f.id ? 'sel' : ''}" data-f="${f.id}"><span class="dot" style="background:${esc(f.color)}"></span><span>${esc(f.name)}</span><span class="cnt">${cnt(f.id)}</span>${f.id !== 'all' && f.id !== 'none' ? `<button class="ed" data-ef="${f.id}" title="Edit folder">&#8943;</button>` : ''}</div>`).join('');
-  $$('.fitem', fl).forEach(el => el.onclick = e => { if (e.target.dataset.ef) { editFolder(e.target.dataset.ef); return; } curFolder = el.dataset.f; renderHome(); });
+  fl.innerHTML = items.map(f => `<div class="fitem ${curFolder === f.id ? 'sel' : ''}" data-f="${f.id}"><span class="tab" style="background:${esc(f.color)}"></span><span>${esc(f.name)}</span><span class="cnt">${cnt(f.id)}</span>${f.id !== 'all' && f.id !== 'none' ? `<button class="ed" data-ef="${f.id}" title="Rename or delete ${esc(f.name)}" aria-label="Edit class">&#8943;</button>` : ''}</div>`).join('');
+  $$('.fitem', fl).forEach(el => el.onclick = e => { const ef = e.target.closest('[data-ef]'); if (ef) { editFolder(ef.dataset.ef); return; } curFolder = el.dataset.f; renderHome(); });
   const mob = $('#folderMobile');
-  mob.style.display = window.innerWidth <= 640 ? '' : 'none';
+  mob.style.display = window.innerWidth <= 760 ? '' : 'none';
   mob.innerHTML = items.map(f => `<option value="${f.id}" ${curFolder === f.id ? 'selected' : ''}>${esc(f.name)}</option>`).join('');
   mob.onchange = () => { curFolder = mob.value; renderHome(); };
+  const list = W.sessions.filter(s => inF(s, curFolder)).sort((a, b) => (b.openedAt || b.updatedAt || 0) - (a.openedAt || a.updatedAt || 0));
   $('#folderTitle').textContent = items.find(f => f.id === curFolder)?.name || 'All sessions';
-  const list = W.sessions.filter(s => curFolder === 'all' ? true : curFolder === 'none' ? !folderById(s.folderId) : s.folderId === curFolder).sort((a, b) => (b.openedAt || b.updatedAt || 0) - (a.openedAt || a.updatedAt || 0));
+  const tq = list.reduce((a, s) => a + s.questions.length, 0), td = list.reduce((a, s) => a + qStats(s).done, 0);
+  $('#folderSub').textContent = list.length ? `${list.length} session${list.length === 1 ? '' : 's'}, ${td} of ${tq} questions tried` : '';
   const g = $('#sessionGrid');
-  if (!list.length) { g.innerHTML = `<div class="empty" style="grid-column:1/-1"><h3>No sessions here yet</h3><p>Create a session from a PDF, photos, a topic, or questions you type in.</p><button class="pri" onclick="newSessionModal()">+ New session</button></div>`; renderBanner(); return; }
-  g.innerHTML = list.map(s => { const st = qStats(s); const f = folderById(s.folderId);
-    return `<div class="scard" data-s="${s.id}"><div class="row"><span class="dot" style="width:10px;height:10px;border-radius:50%;background:${esc(f ? f.color : '#cbd5e1')}"></span><span class="muted">${esc(folderName(s.folderId))}</span><button class="ghost" style="margin-left:auto;padding:2px 8px" data-es="${s.id}" title="Edit session">&#8943;</button></div>
-    <h3>${esc(s.title)}</h3><div class="muted">${st.n} question${st.n === 1 ? '' : 's'} &middot; ${st.done} done${st.done ? ' &middot; ' + Math.round(100 * (st.c + 0.5 * st.p) / st.done) + '% right' : ''}</div>${meterHtml(st)}</div>`; }).join('');
-  $$('.scard', g).forEach(el => el.onclick = e => { if (e.target.dataset.es) { editSession(e.target.dataset.es); return; } openSession(el.dataset.s); });
+  if (!list.length) {
+    g.innerHTML = `<div class="empty"><h2>${W.sessions.length ? 'Nothing in this class yet' : 'Start with a practice set'}</h2><p>Upload a worksheet or past exam as a PDF or photos and each question becomes its own page to write on. You can also have questions written for a topic, or type your own.</p><button class="mark" id="emptyNew">New session</button></div>`;
+    $('#emptyNew').onclick = () => newSessionModal(); renderBanner(); return;
+  }
+  g.innerHTML = `<div class="slist">${list.map(s => { const st = qStats(s); const f = folderById(s.folderId); const pct = st.done ? Math.round(100 * (st.c + 0.5 * st.p) / st.done) : null;
+    return `<div class="srow" data-s="${s.id}" tabindex="0" role="button" aria-label="Open ${esc(s.title)}"><span class="tab" style="background:${esc(f ? f.color : '#C9CED8')}"></span>
+      <div><h3>${esc(s.title)}</h3><div class="meta">${esc(folderName(s.folderId))}, ${st.n} question${st.n === 1 ? '' : 's'}${Loading[s.id] && !Loading[s.id].error ? ', loading more' : s.openedAt ? ', opened ' + ago(s.openedAt) : ''}</div></div>
+      <div class="qstrip">${qstripHtml(s)}</div>
+      <div class="row"><div class="score">${pct == null ? '<small>not started</small>' : pct + '%<small>' + st.done + ' tried</small>'}</div><button class="plain" data-es="${s.id}" title="Rename, move or delete" aria-label="Session options">&#8943;</button></div></div>`; }).join('')}</div>`;
+  $$('.srow', g).forEach(el => { el.onclick = e => { const es = e.target.closest('[data-es]'); if (es) { editSession(es.dataset.es); return; } openSession(el.dataset.s); }; el.onkeydown = e => { if (e.key === 'Enter') openSession(el.dataset.s); }; });
   renderBanner();
 }
+function ago(t) { const m = Math.round((Date.now() - t) / 60000); if (m < 1) return 'just now'; if (m < 60) return m + ' min ago'; const h = Math.round(m / 60); if (h < 24) return h + ' h ago'; const d = Math.round(h / 24); return d === 1 ? 'yesterday' : d + ' days ago'; }
 function renderBanner() {
   const b = $('#homeBanner'); if (!b) return;
-  if (Drive.state === 'paused' || Drive.state === 'expired') b.innerHTML = `<div class="banner"><span>Google Drive sync is paused on this device. Tap to resume so your work saves to your other devices.</span><button class="pri" onclick="connectDrive()" style="margin-left:auto">Resume sync</button></div>`;
-  else if (!S.geminiKey || !clientId()) b.innerHTML = `<div class="banner"><span>${!clientId() ? 'Google Drive sync is not set up yet.' : ''} ${!S.geminiKey ? 'Add your Gemini API key to turn on AI grading, hints and question generation.' : ''}</span><button onclick="openSettings()" style="margin-left:auto">Open settings</button></div>`;
-  else b.innerHTML = '';
+  let msg = '', btn = '';
+  if (Drive.state === 'paused' || Drive.state === 'expired') { msg = 'Google Drive sync is paused on this device. Resume it so this work reaches your other devices.'; btn = '<button class="mark" data-b="drive">Resume sync</button>'; }
+  else if (!S.geminiKey) { msg = 'Add your Gemini key to turn on grading, hints and question extraction.'; btn = '<button data-b="settings">Add key</button>'; }
+  else if (!localStorage.getItem('folio.driveConnected')) { msg = 'Connect Google Drive to keep your laptop and iPad in sync.'; btn = '<button data-b="drive">Connect Drive</button>'; }
+  b.innerHTML = msg ? `<div class="notice"><span>${msg}</span>${btn}</div>` : '';
+  const x = $('[data-b]', b); if (x) x.onclick = () => x.dataset.b === 'drive' ? connectDrive() : openSettings();
 }
 function folderOptions(sel) { return `<option value="">Unfiled</option>` + W.folders.map(f => `<option value="${f.id}" ${f.id === sel ? 'selected' : ''}>${esc(f.name)}</option>`).join(''); }
 function modal(html, { wide } = {}) {
@@ -527,16 +614,16 @@ function confirmBox(msg, ok = 'Delete') {
     $('[data-x]', m).onclick = () => { m.remove(); res(false); }; $('[data-ok]', m).onclick = () => { m.remove(); res(true); }; });
 }
 function newFolder() {
-  const m = modal(`<h2>New class folder</h2><label>Name</label><input id="fName" placeholder="e.g. MATH 100"><label>Colour</label><div class="row" id="fCols">${F_COLORS.map((c, i) => `<span data-c="${c}" style="width:30px;height:30px;border-radius:50%;background:${c};cursor:pointer;border:3px solid ${i ? '#fff' : '#1d2433'}"></span>`).join('')}</div><div class="foot"><button data-x>Cancel</button><button class="pri" data-ok>Create</button></div>`);
+  const m = modal(`<h2>Add a class</h2><label>Name</label><input id="fName" placeholder="e.g. MATH 100"><label>Colour</label><div class="row" id="fCols">${F_COLORS.map((c, i) => `<span data-c="${c}" style="width:30px;height:30px;border-radius:50%;background:${c};cursor:pointer;border:3px solid ${i ? '#fff' : '#1B2440'}"></span>`).join('')}</div><div class="foot"><button data-x>Cancel</button><button class="mark" data-ok>Create</button></div>`);
   let col = F_COLORS[0];
-  $$('#fCols span', m).forEach(sp => sp.onclick = () => { col = sp.dataset.c; $$('#fCols span', m).forEach(x => x.style.borderColor = x === sp ? '#1d2433' : '#fff'); });
+  $$('#fCols span', m).forEach(sp => sp.onclick = () => { col = sp.dataset.c; $$('#fCols span', m).forEach(x => x.style.borderColor = x === sp ? '#1B2440' : '#fff'); });
   $('#fName', m).focus();
   $('[data-x]', m).onclick = () => m.remove();
   $('[data-ok]', m).onclick = () => { const name = $('#fName', m).value.trim(); if (!name) return toast('Give the folder a name'); const f = { id: uid(), name, color: col, updatedAt: Date.now() }; W.folders.push(f); curFolder = f.id; save(); m.remove(); renderHome(); };
 }
 function editFolder(id) {
   const f = folderById(id); if (!f) return;
-  const m = modal(`<h2>Edit folder</h2><label>Name</label><input id="fName" value="${esc(f.name)}"><div class="foot"><button class="danger" data-del style="margin-right:auto">Delete folder</button><button data-x>Cancel</button><button class="pri" data-ok>Save</button></div><p class="muted">Deleting a folder keeps its sessions (they move to Unfiled).</p>`);
+  const m = modal(`<h2>Edit class</h2><label>Name</label><input id="fName" value="${esc(f.name)}"><div class="foot"><button class="danger" data-del style="margin-right:auto">Delete class</button><button data-x>Cancel</button><button class="mark" data-ok>Save</button></div><p class="muted">Deleting a class keeps its sessions. They move to Unfiled.</p>`);
   $('[data-x]', m).onclick = () => m.remove();
   $('[data-ok]', m).onclick = () => { f.name = $('#fName', m).value.trim() || f.name; touch(f); save(); m.remove(); renderHome(); };
   $('[data-del]', m).onclick = async () => { m.remove(); if (!await confirmBox(`Delete the folder "${f.name}"? Its sessions are kept as Unfiled.`)) return;
@@ -550,7 +637,7 @@ function editSession(id) {
   const m = modal(`<h2>Edit session</h2><label>Title</label><input id="eTitle" value="${esc(s.title)}"><label>Folder</label><select id="eFolder">${folderOptions(s.folderId)}</select>
   <h3>Uploaded files</h3>${srcs}
   <h3>Questions</h3><p class="muted">Reset clears all handwriting, marks and results so you can redo the whole session.</p><button data-reset>Reset session</button>
-  <div class="foot"><button class="danger" data-del style="margin-right:auto">Delete session</button><button data-x>Cancel</button><button class="pri" data-ok>Save</button></div>`);
+  <div class="foot"><button class="danger" data-del style="margin-right:auto">Delete session</button><button data-x>Cancel</button><button class="mark" data-ok>Save</button></div>`);
   $$('[data-src]', m).forEach(b => b.onclick = () => openSource(s.sources[+b.dataset.src]).catch(e => toast(e.message)));
   $('[data-x]', m).onclick = () => m.remove();
   $('[data-ok]', m).onclick = () => { s.title = $('#eTitle', m).value.trim() || s.title; s.folderId = $('#eFolder', m).value || null; touch(s); save(); m.remove(); renderHome(); };
@@ -569,6 +656,16 @@ function downscaleImage(file, max = 1600) {
       const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(url); res(c.toDataURL('image/jpeg', 0.82)); };
     img.onerror = () => { URL.revokeObjectURL(url); rej(new Error('Could not read image ' + file.name)); }; img.src = url; });
 }
+function trimCanvas(c, pad = 24) {
+  // Crops blank paper around the printed content so figures show large.
+  const x = c.getContext('2d'), { width: w, height: hh } = c, d = x.getImageData(0, 0, w, hh).data;
+  let t = hh, l = w, b = -1, r = -1;
+  for (let y = 0; y < hh; y += 2) for (let xx = 0; xx < w; xx += 2) { const i = (y * w + xx) * 4; if (d[i] < 225 || d[i + 1] < 225 || d[i + 2] < 225) { if (y < t) t = y; if (y > b) b = y; if (xx < l) l = xx; if (xx > r) r = xx; } }
+  if (b < 0) return c;
+  t = Math.max(0, t - pad); l = Math.max(0, l - pad); b = Math.min(hh, b + pad); r = Math.min(w, r + pad);
+  if ((r - l) * (b - t) > 0.9 * w * hh) return c;
+  const o = document.createElement('canvas'); o.width = r - l; o.height = b - t; o.getContext('2d').drawImage(c, l, t, r - l, b - t, 0, 0, r - l, b - t); return o;
+}
 async function pdfPageImages(file, maxPages, onPage) {
   if (!window.pdfjsLib) throw new Error('PDF reader did not load. Check your connection.');
   pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
@@ -580,22 +677,24 @@ async function pdfPageImages(file, maxPages, onPage) {
     const c = document.createElement('canvas'); c.width = Math.round(vp.width); c.height = Math.round(vp.height);
     const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height);
     await p.render({ canvasContext: x, viewport: vp }).promise;
-    out.push(c.toDataURL('image/jpeg', 0.78));
+    out.push(trimCanvas(c).toDataURL('image/jpeg', 0.8));
   }
   return { images: out, total: doc.numPages };
 }
-const extractPrompt = n => `You are given ${n} page image(s) of study material (a worksheet, practice exam, problem set, textbook page, notes or photos).
-Extract every distinct practice question, in order. Respond ONLY with JSON:
-{"title": "short session title", "questions": [{"text": string, "topic": string, "answer": string, "page": number, "needsFigure": boolean}]}
+const extractPrompt = (first, n, total) => `You are given page${n > 1 ? 's ' + first + ' to ' + (first + n - 1) : ' ' + first} of a ${total}-page study document (a worksheet, practice exam, problem set, textbook page or photos).
+Extract every distinct practice question that appears on ${n > 1 ? 'these pages' : 'this page'}, in order. Respond ONLY with JSON:
+{"title": "short title for the whole document", "questions": [{"text": string, "topic": string, "answer": string, "page": number, "needsFigure": boolean}]}
 Rules:
 - text: the full question, including any shared context it needs. Write math in LaTeX between $...$ (inline) or $$...$$ (display), using \\frac for fractions.
 - Split sub-parts such as (a), (b) into separate questions when they can be answered separately, copying the shared context into each.
 - topic: a 2 to 4 word topic name, consistent across questions on the same idea.
-- answer: the final answer only if the material includes an answer key or worked solution, otherwise "".
-- page: the 1-based page image number where the question appears.
+- answer: the final answer only if the page includes an answer key or worked solution, otherwise "".
+- page: the page number written before the page image.
 - needsFigure: true if answering needs a diagram, graph, table or picture on that page.
-- If the material has no questions (for example lecture notes), write 8 good practice questions that test it, with answers, page 0.
+- If there are no questions on ${n > 1 ? 'these pages' : 'this page'} (cover page, notes, answer key only), return "questions": [].
 - Do not use em dashes.`;
+const notesPrompt = n => `These ${n} page image(s) are study notes with no practice questions. Write 8 good practice questions that test the material, with answers.
+Respond ONLY with JSON: {"title": "short title", "questions": [{"text": string, "topic": string, "answer": string}]}. Math in LaTeX between $...$ using \\frac for fractions. topic is 2 to 4 words. Do not use em dashes.`;
 const genPrompt = (topic, n, diff) => `Write ${n} ${diff} practice questions for a university student on: ${topic}
 Mix question styles (calculation, short explanation, applied problems). Respond ONLY with JSON:
 {"title": "short session title", "questions": [{"text": string, "topic": string, "answer": string}]}
@@ -610,7 +709,7 @@ function newSessionModal(prefill = {}) {
     <div class="row"><div style="flex:1"><label>How many</label><input id="nsCount" type="number" min="1" max="30" value="${prefill.count || 8}"></div><div style="flex:1"><label>Difficulty</label><select id="nsDiff"><option>mixed difficulty</option><option>easy</option><option>medium</option><option>hard</option><option>exam-level</option></select></div></div></div>
   <div data-p="type" class="hidden"><label>One question per paragraph (blank line between questions). Math with $...$ works.</label><textarea id="nsTyped" rows="8" placeholder="Find $\\frac{dy}{dx}$ if $y = x^2 \\sin x$.&#10;&#10;A ladder 5 m long slides down a wall..."></textarea></div>
   <p id="nsStatus" class="muted"></p>
-  <div class="foot"><button data-x>Cancel</button><button class="pri" id="nsGo">Create session</button></div>`);
+  <div class="foot"><button data-x>Cancel</button><button class="mark" id="nsGo">Create session</button></div>`);
   let tab = prefill.topic ? 'gen' : 'upload';
   const setTab = t => { tab = t; $$('.tabs button', m).forEach(b => b.classList.toggle('on', b.dataset.t === t)); $$('[data-p]', m).forEach(p => p.classList.toggle('hidden', p.dataset.p !== t)); };
   setTab(tab);
@@ -619,51 +718,107 @@ function newSessionModal(prefill = {}) {
   $('#nsGo', m).onclick = async () => {
     const btn = $('#nsGo', m); btn.disabled = true; m.dataset.lock = '1';
     const status = h => $('#nsStatus', m).innerHTML = h;
+    const title = $('#nsTitle', m).value.trim(); const folderId = $('#nsFolder', m).value || null;
+    // Creates the session as soon as there is one question, opens it, and returns it.
+    const start = (qs, aiTitle, images = {}, sources = []) => {
+      const s = { id: uid(), folderId, title: title || aiTitle || 'Study session', createdAt: Date.now(), updatedAt: Date.now(), openedAt: Date.now(), images, sources, cur: 0, questions: qs.map(newQ) };
+      W.sessions.push(s); save(); m.remove(); renderHome(); openSession(s.id); return s;
+    };
     try {
-      const title = $('#nsTitle', m).value.trim(); const folderId = $('#nsFolder', m).value || null;
-      let questions = [], images = {}, sources = [], aiTitle = '';
       if (tab === 'type') {
-        questions = $('#nsTyped', m).value.split(/\n\s*\n/).map(x => x.trim()).filter(Boolean).map(t => ({ text: t }));
+        const qs = $('#nsTyped', m).value.split(/\n\s*\n/).map(x => x.trim()).filter(Boolean).map(t => ({ text: t }));
+        if (!qs.length) throw new Error('Type at least one question.');
+        start(qs, 'Typed questions');
       } else if (tab === 'gen') {
         const topic = $('#nsTopic', m).value.trim(); if (!topic) throw new Error('Type a topic first.');
-        status('<span class="spin"></span>Writing questions...');
-        const r = await gemini([{ text: genPrompt(topic, clamp(+$('#nsCount', m).value || 8, 1, 30), $('#nsDiff', m).value) }], { temperature: 0.8 });
-        questions = r.questions || []; aiTitle = r.title || topic;
+        const total = clamp(+$('#nsCount', m).value || 8, 1, 30), diff = $('#nsDiff', m).value;
+        status('<span class="spin"></span>Writing your first question');
+        const r = await gemini([{ text: genPrompt(topic, 1, diff) }], { temperature: 0.8 });
+        const first = cleanQs(r.questions).slice(0, 1); if (!first.length) throw new Error('The tutor did not write a question. Try again.');
+        const s = start(first, r.title || topic);
+        if (total > 1) loadMore(s.id, { expected: total, label: 'Writing more', step: async sess => {
+          const k = Math.min(3, total - sess.questions.length);
+          const avoid = sess.questions.map(q => '- ' + q.text.slice(0, 160)).join('\n');
+          const rr = await gemini([{ text: genPrompt(topic, k, diff) + `\nThese questions already exist, so write different ones:\n${avoid}` }], { temperature: 0.9 });
+          return { qs: cleanQs(rr.questions).slice(0, k), done: sess.questions.length + k >= total };
+        } });
       } else {
         const files = [...$('#nsFiles', m).files]; if (!files.length) throw new Error('Choose at least one file.');
-        const pages = [];
+        const pages = [], sources = [];
         for (const f of files) {
           const id = uid(); sources.push({ id, name: f.name, mime: f.type || 'application/octet-stream', size: f.size, driveId: null });
           await store.set('blob:' + id, f);
           if (f.type === 'application/pdf' || /\.pdf$/i.test(f.name)) {
-            const r = await pdfPageImages(f, 30, (i, n) => status(`<span class="spin"></span>Reading ${esc(f.name)}: page ${i} of ${n}`));
+            const r = await pdfPageImages(f, 30, (i, n) => status(`<span class="spin"></span>Reading ${esc(f.name)}, page ${i} of ${n}`));
             r.images.forEach((d, i) => pages.push({ data: d, label: `${f.name} p${i + 1}` }));
             if (r.total > 30) toast(`${f.name}: only the first 30 of ${r.total} pages were used.`);
           } else if (/^image\//.test(f.type)) pages.push({ data: await downscaleImage(f), label: f.name });
         }
         if (!pages.length) throw new Error('No readable pages found.');
         pages.forEach((p, i) => p.key = 'p' + (i + 1));
-        if (S.geminiKey) {
-          status('<span class="spin"></span>AI is pulling out the questions...');
-          const parts = [{ text: extractPrompt(pages.length) }];
-          pages.forEach((p, i) => { parts.push({ text: `Page ${i + 1}:` }); parts.push(imgPart(p.data)); });
-          const r = await gemini(parts, { temperature: 0.2 });
-          aiTitle = r.title || files[0].name.replace(/\.[^.]+$/, '');
-          questions = (r.questions || []).map(x => { const pg = Math.round(+x.page || 0); return { ...x, imageRef: x.needsFigure && pg >= 1 && pg <= pages.length ? 'p' + pg : null }; });
-          for (const q of questions) if (q.imageRef) images[q.imageRef] = pages.find(p => p.key === q.imageRef).data;
-        } else {
-          aiTitle = files[0].name.replace(/\.[^.]+$/, '');
-          questions = pages.map((p, i) => ({ text: `Page ${i + 1} (${p.label}). Answer the questions shown in the image.`, imageRef: p.key }));
-          pages.forEach(p => images[p.key] = p.data);
+        const baseTitle = files[0].name.replace(/\.[^.]+$/, '');
+        if (!S.geminiKey) {
+          start(pages.map((p, i) => ({ text: `Page ${i + 1} (${p.label}). Answer the questions shown in the image.`, imageRef: p.key })), baseTitle, Object.fromEntries(pages.map(p => [p.key, p.data])), sources);
+          return;
         }
+        // Read page by page until the first question turns up, then open it and keep reading in the background.
+        let next = 0, found = [], aiTitle = '';
+        while (next < pages.length && !found.length) {
+          status(`<span class="spin"></span>Finding the first question, page ${next + 1} of ${pages.length}`);
+          const r = await extractChunk(pages, next, 1); next += 1;
+          found = r.qs; aiTitle = aiTitle || r.title;
+        }
+        if (!found.length) {
+          status('<span class="spin"></span>No questions in this file, so the tutor is writing some from it');
+          const parts = [{ text: notesPrompt(Math.min(pages.length, 12)) }];
+          pages.slice(0, 12).forEach((p, i) => { parts.push({ text: `Page ${i + 1}:` }); parts.push(imgPart(p.data)); });
+          const r = await gemini(parts, { temperature: 0.6 });
+          found = cleanQs(r.questions); aiTitle = r.title || aiTitle;
+          if (!found.length) throw new Error('No questions were found in that file.');
+          next = pages.length;
+        }
+        const images = {}; for (const q of found) if (q.imageRef) images[q.imageRef] = pages.find(p => p.key === q.imageRef).data;
+        const s = start(found, aiTitle || baseTitle, images, sources);
+        if (next < pages.length) loadMore(s.id, { expected: null, label: 'Reading pages', pages: pages.length, step: async sess => {
+          const n = Math.min(3, pages.length - next); const from = next;
+          const r = await extractChunk(pages, from, n); next += n;
+          for (const q of r.qs) if (q.imageRef && !sess.images[q.imageRef]) sess.images[q.imageRef] = pages.find(p => p.key === q.imageRef).data;
+          Loading[sess.id].label = next < pages.length ? `Reading page ${next + 1} of ${pages.length}` : 'Finishing';
+          return { qs: r.qs, done: next >= pages.length };
+        } });
       }
-      questions = questions.filter(q => q && String(q.text || '').trim());
-      if (!questions.length) throw new Error('No questions were found.');
-      const s = { id: uid(), folderId, title: title || aiTitle || 'Study session', createdAt: Date.now(), updatedAt: Date.now(), openedAt: Date.now(), images, sources, cur: 0, questions: questions.map(newQ) };
-      W.sessions.push(s); save(); m.remove(); renderHome(); openSession(s.id);
-      toast(`Created ${s.questions.length} question${s.questions.length === 1 ? '' : 's'}`);
     } catch (e) { status(''); btn.disabled = false; delete m.dataset.lock; toast(e.message, 5000); }
   };
+}
+function cleanQs(list) { return (Array.isArray(list) ? list : []).filter(q => q && String(q.text || '').trim()); }
+async function extractChunk(pages, from, n) {
+  const parts = [{ text: extractPrompt(from + 1, n, pages.length) }];
+  for (let i = from; i < from + n; i++) { parts.push({ text: `Page ${i + 1}:` }); parts.push(imgPart(pages[i].data)); }
+  const r = await gemini(parts, { temperature: 0.2 });
+  const qs = cleanQs(r.questions).map(x => { const pg = Math.round(+x.page || 0); return { ...x, imageRef: x.needsFigure && pg >= from + 1 && pg <= from + n ? 'p' + pg : null }; });
+  return { qs, title: r.title || '' };
+}
+
+/* ========== background loading of the rest of a session ========== */
+const Loading = {};
+async function loadMore(sid, job) {
+  Loading[sid] = job; job.error = null; refreshLoading(sid);
+  try {
+    let done = false;
+    while (!done) {
+      const s = getSession(sid); if (!s) break;
+      const r = await job.step(s);
+      const s2 = getSession(sid); if (!s2) break;
+      if (r.qs.length) { s2.questions.push(...r.qs.map(newQ)); touch(s2); save(); }
+      done = r.done; refreshLoading(sid);
+    }
+    delete Loading[sid];
+  } catch (e) { job.error = e.message; toast('Stopped loading questions: ' + e.message, 5000); }
+  refreshLoading(sid);
+}
+function refreshLoading(sid) {
+  if (cur.sid === sid && !$('#study').classList.contains('hidden')) renderQuestion();
+  else if (!$('#home').classList.contains('hidden')) renderHome();
 }
 
 /* ========== STUDY ========== */
@@ -690,17 +845,22 @@ function changed() { const s = curS(), q = curQ(); touch(q); touch(s); save(); r
 function renderQuestion() {
   const s = curS(), q = curQ(); if (!s || !q) return;
   const i = s.cur, n = s.questions.length, st = qStats(s);
-  $('#qLbl').textContent = `Question ${i + 1} of ${n}  ·  ${Math.round(100 * st.done / n)}% done`;
-  $('#qMeter').outerHTML = meterHtml(st).replace('class="meter"', 'class="meter" id="qMeter"');
+  const L = Loading[s.id];
+  const right = L ? (L.error ? `<a href="#" id="qRetry">Retry loading</a>` : `<span><span class="spin"></span>${esc(L.label)}</span>`) : `<span>${Math.round(100 * st.done / n)}% tried</span>`;
+  $('#qLbl').innerHTML = `<b>${i + 1} of ${L && L.expected ? L.expected : n}</b>${right}`;
+  const rt = $('#qRetry'); if (rt) rt.onclick = e => { e.preventDefault(); loadMore(s.id, L); };
+  $('#qStrip').innerHTML = qstripHtml(s, i);
+  $$('#qStrip b:not(.pend)').forEach((b, k) => { b.style.cursor = 'pointer'; b.onclick = () => go(k); });
   $('#tbPrev').disabled = i === 0; $('#tbNext').disabled = i === n - 1;
+  $('#tbNext').title = i === n - 1 && L && !L.error ? 'The next question is still loading' : 'Next question';
   $('#tbMC').classList.toggle('on', !!q.mc);
-  const statusTxt = { new: 'Not tried', correct: 'Correct', partial: 'Partly right', incorrect: 'Incorrect', blank: 'Incorrect' }[q.status] || q.status;
-  const img = q.imageRef && s.images && s.images[q.imageRef] ? `<img src="${s.images[q.imageRef]}" alt="Question figure">` : '';
+  const statusTxt = { new: 'Not tried yet', correct: 'Correct', partial: 'Partly right', incorrect: 'Incorrect', blank: 'Incorrect' }[q.status] || q.status;
+  const img = q.imageRef && s.images && s.images[q.imageRef] ? `<img src="${s.images[q.imageRef]}" alt="Figure for this question">` : '';
   const ch = q.mc && q.choices ? `<div class="choices">${q.choices.map((c, k) => { let cls = ''; if (q.picked === k) cls = 'sel'; if (q.mcChecked) { if (k === q.correctIndex) cls = 'right'; else if (q.picked === k) cls = 'wrong'; } return `<button class="choice ${cls}" data-k="${k}"><b>${'ABCDEF'[k]}</b><span>${mdHtml(c)}</span></button>`; }).join('')}</div>` : '';
   const qc = $('#qcard');
-  qc.innerHTML = `<div class="qtop"><span class="badge">Q${i + 1}</span>${q.topic ? `<span class="badge new">${esc(q.topic)}</span>` : ''}<span class="badge ${q.status}">${statusTxt}${q.attempts ? ' · ' + q.attempts + ' tr' + (q.attempts === 1 ? 'y' : 'ies') : ''}</span>
-    <span class="sp"></span><button id="qEdit">Edit</button><button id="qMin">${qc.classList.contains('min') ? 'Show question' : 'Hide'}</button></div>
-    <div class="qbody"><div>${mdHtml(q.text)}</div>${img}${ch}</div>`;
+  qc.innerHTML = `<div class="qtop"><span class="qn">Question ${i + 1}</span>${q.topic ? `<span class="topic">${esc(q.topic)}</span>` : ''}<span class="status ${q.status}">${statusTxt}${q.attempts > 1 ? ', ' + q.attempts + ' tries' : ''}</span>
+    <span class="sp"></span><button id="qEdit">Edit</button><button id="qMin">${qc.classList.contains('min') ? 'Show' : 'Hide'}</button></div>
+    <div class="qbody"><div class="qtext">${mdHtml(q.text)}</div>${img}${ch}</div>`;
   typeset(qc);
   $('#qMin').onclick = () => { qc.classList.toggle('min'); renderQuestion(); };
   $('#qEdit').onclick = editQuestion;
@@ -709,7 +869,7 @@ function renderQuestion() {
 function editQuestion() {
   const s = curS(), q = curQ();
   const m = modal(`<h2>Edit question</h2><label>Question text ($...$ for math)</label><textarea id="eqT" rows="6">${esc(q.text)}</textarea><label>Topic</label><input id="eqTopic" value="${esc(q.topic)}"><label>Answer key (optional, helps grading)</label><input id="eqA" value="${esc(q.answer)}">
-  <div class="foot"><button class="danger" data-del style="margin-right:auto">Delete question</button><button data-add>Add question after</button><button data-x>Cancel</button><button class="pri" data-ok>Save</button></div>`);
+  <div class="foot"><button class="danger" data-del style="margin-right:auto">Delete question</button><button data-add>Add question after</button><button data-x>Cancel</button><button class="mark" data-ok>Save</button></div>`);
   $('[data-x]', m).onclick = () => m.remove();
   $('[data-ok]', m).onclick = () => { q.text = $('#eqT', m).value.trim() || q.text; q.topic = $('#eqTopic', m).value.trim(); q.answer = $('#eqA', m).value.trim(); q.choices = null; q.mc = false; changed(); m.remove(); renderQuestion(); };
   $('[data-add]', m).onclick = () => { s.questions.splice(s.cur + 1, 0, newQ({ text: 'New question', topic: q.topic })); changed(); m.remove(); go(s.cur + 1); editQuestion(); };
@@ -720,16 +880,17 @@ function editQuestion() {
 function setPanel(open) { $('#panel').classList.toggle('closed', !open); $('#tbPanel').classList.toggle('on', open); requestAnimationFrame(resizeCanvas); }
 const openPanel = () => setPanel(true);
 function msgHtml(m) {
-  const vt = m.verdict ? `<div class="vt ${m.verdict}">${{ correct: 'Correct', partial: 'Partly right', incorrect: 'Not quite', blank: 'Nothing to grade yet' }[m.verdict] || ''}${m.score != null ? ' · ' + m.score + '%' : ''}</div>` : '';
-  return `<div class="msg ${m.role === 'user' ? 'user' : ''} ${m.err ? 'err' : ''}">${vt}${mdHtml(m.text || '')}${m.svg ? `<div class="svgbox">${m.svg}</div>` : ''}</div>`;
+  if (m.role === 'user') return `<div class="msg user">${mdHtml(m.text || '')}</div>`;
+  const vt = m.verdict ? `<div class="vt ${m.verdict}">${{ correct: 'Correct', partial: 'Partly right', incorrect: 'Not quite', blank: 'Nothing to grade yet' }[m.verdict] || ''}${m.score != null && m.verdict !== 'correct' ? ', ' + m.score + '%' : ''}</div>` : '';
+  return `<div class="msg ai ${m.err ? 'err' : ''} ${m.verdict ? 'v-' + m.verdict : ''}">${vt}${mdHtml(m.text || '')}${m.svg ? `<div class="svgbox">${m.svg}</div>` : ''}</div>`;
 }
 function renderPanel() {
   const q = curQ(); const box = $('#msgs'); if (!q) return;
-  box.innerHTML = (q.chat || []).length ? q.chat.map(msgHtml).join('') : `<div class="muted" style="padding:6px">Write your work on the page, then press <b>Check answer</b>. Wrong steps get underlined in red, right ones in green. Stuck? Press <b>Hint</b> or ask a question below. The tutor can draw diagrams here and point at your work.</div>`;
+  box.innerHTML = (q.chat || []).length ? q.chat.map(msgHtml).join('') : `<div class="intro"><p>Work the problem on the page, then press <b>Check answer</b>. Mistakes get underlined in red and correct steps in green, right on your handwriting.</p><p>Stuck? <b>Hint</b> gives you one next step. Ask anything below and the tutor can sketch a diagram or point at a line of your work.</p></div>`;
   typeset(box); box.scrollTop = box.scrollHeight;
 }
 function addMsg(q, m) { m.t = Date.now(); (q.chat = q.chat || []).push(m); if (q.chat.length > 60) q.chat.splice(0, q.chat.length - 60); if (q === curQ()) renderPanel(); }
-function addPending(txt) { const d = document.createElement('div'); d.className = 'msg'; d.innerHTML = `<span class="spin"></span>${esc(txt)}`; $('#msgs').appendChild(d); $('#msgs').scrollTop = 1e9; return d; }
+function addPending(txt) { const d = document.createElement('div'); d.className = 'msg ai'; d.innerHTML = `<span class="spin"></span>${esc(txt)}`; $('#msgs').querySelector('.intro')?.remove(); $('#msgs').appendChild(d); $('#msgs').scrollTop = 1e9; return d; }
 function qParts(q, s) { const p = q.imageRef && s.images && imgPart(s.images[q.imageRef]); return p ? [{ text: 'Question figure / source page:' }, p] : []; }
 function exportWork(q) {
   let last = q.pages.length - 1; while (last > 0 && !q.pages[last].strokes.length) last--;
@@ -778,7 +939,7 @@ async function checkAnswer() {
   }
   const w = exportWork(q); if (w.empty) return toast('Write your work on the page first');
   const sid = s.id, qid = q.id; openPanel();
-  const btn = $('#tbCheck'); btn.disabled = true; btn.innerHTML = '<span class="spin"></span>Checking';
+  const btn = $('#tbCheck'); btn.disabled = true; btn.innerHTML = '<span class="spin"></span><span>Checking</span>';
   const pend = addPending('Checking your work...');
   try {
     const r = await gemini([{ text: gradePrompt(q) }, ...qParts(q, s), { text: 'Student work:' }, { inline_data: { mime_type: 'image/jpeg', data: w.data } }], { temperature: 0.1 });
@@ -790,7 +951,7 @@ async function checkAnswer() {
     pend.remove(); addMsg(q2, { role: 'ai', verdict, score, text: r.feedback || '' });
     if (cur.sid === sid) { changed(); renderQuestion(); }
   } catch (e) { pend.remove(); addMsg(findQ(sid, qid) || q, { role: 'ai', text: 'Could not check: ' + e.message, err: true }); save(); }
-  finally { btn.disabled = false; btn.textContent = 'Check answer'; }
+  finally { btn.disabled = false; btn.innerHTML = '<svg class="ico"><use href="#i-check"/></svg><span>Check answer</span>'; }
 }
 function record(q, status, score) { q.status = status; q.score = score; q.attempts = (q.attempts || 0) + 1; (q.history = q.history || []).push({ t: Date.now(), status, score }); }
 async function askAI(kind, userText) {
@@ -816,7 +977,7 @@ async function toggleMC() {
   const s = curS(), q = curQ(); if (!q) return;
   if (q.mc) { q.mc = false; changed(); renderQuestion(); return; }
   if (!q.choices) {
-    const b = $('#tbMC'); b.disabled = true; b.innerHTML = '<span class="spin"></span>Making options';
+    const b = $('#tbMC'); b.disabled = true; b.innerHTML = '<span class="spin"></span><span>Writing choices</span>';
     try {
       const r = await gemini([{ text: `Write 4 multiple-choice options for this question. Exactly one is correct. Make the wrong options plausible common mistakes. Vary the option lengths, and do NOT make the correct option the longest or most detailed one.
 Question: ${q.text}
@@ -826,7 +987,7 @@ ${q.answer ? 'Correct answer: ' + q.answer + '\n' : ''}Respond ONLY with JSON: {
       const right = ch[ci]; ch = shuffle(ch);
       const q2 = findQ(s.id, q.id) || q; q2.choices = ch; q2.correctIndex = ch.indexOf(right);
     } catch (e) { toast(e.message); return; }
-    finally { b.disabled = false; b.textContent = 'Multi-choice'; }
+    finally { b.disabled = false; b.innerHTML = '<svg class="ico"><use href="#i-mc"/></svg><span>Choices</span>'; }
   }
   q.mc = true; q.picked = null; q.mcChecked = false; changed(); renderQuestion();
 }
@@ -880,11 +1041,11 @@ function drawStroke(c, st, off) {
 function drawMarks(c, q, i) {
   for (const m of q.marks || []) {
     if (m.page !== i) continue;
-    const col = m.type === 'wrong' ? '#dc2626' : m.type === 'right' ? '#16a34a' : '#2563eb';
+    const col = m.type === 'wrong' ? '#C8322B' : m.type === 'right' ? '#2F7D4F' : '#2E5BBA';
     c.save(); c.strokeStyle = c.fillStyle = col; c.lineCap = 'round';
     if (m.type === 'hint') { c.setLineDash([12, 8]); c.lineWidth = 3; c.strokeRect(m.x0 - 8, m.y0 - 8, m.x1 - m.x0 + 16, m.y1 - m.y0 + 16); c.setLineDash([]); }
     else { c.lineWidth = 5; c.beginPath(); c.moveTo(m.x0, m.y1 + 8); c.lineTo(m.x1, m.y1 + 8); c.stroke(); }
-    if (m.note) { c.font = '600 22px -apple-system,Segoe UI,sans-serif'; const tw = c.measureText(m.note).width; const lx = clamp(m.x0, 4, PAGE_W - tw - 12); const ly = Math.min(m.y1 + 38, PAGE_H - 10);
+    if (m.note) { c.font = '700 22px "Atkinson Hyperlegible",-apple-system,sans-serif'; const tw = c.measureText(m.note).width; const lx = m.type === 'hint' ? clamp(m.x1 + 18, 4, PAGE_W - tw - 12) : clamp(m.x0, 4, PAGE_W - tw - 12); const ly = m.type === 'hint' ? (m.x1 + 18 + tw < PAGE_W ? m.y0 + 14 : Math.max(26, m.y0 - 18)) : Math.min(m.y1 + 38, PAGE_H - 10);
       c.globalAlpha = 0.92; c.fillStyle = '#fff'; c.fillRect(lx - 5, ly - 22, tw + 10, 30); c.globalAlpha = 1; c.fillStyle = col; c.fillText(m.note, lx, ly); }
     c.restore();
   }
@@ -898,8 +1059,9 @@ function render() {
     const t = pageTop(i); if (t > vBot || t + PAGE_H < vTop) return;
     ctx.save(); ctx.translate(0, t);
     ctx.shadowColor = 'rgba(0,0,0,.14)'; ctx.shadowBlur = 10; ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, PAGE_W, PAGE_H); ctx.shadowColor = 'transparent'; ctx.shadowBlur = 0;
-    ctx.strokeStyle = '#edf0f5'; ctx.lineWidth = 1.2; ctx.beginPath(); for (let y = 60; y < PAGE_H; y += 50) { ctx.moveTo(0, y); ctx.lineTo(PAGE_W, y); } ctx.stroke();
-    ctx.fillStyle = '#a3abb9'; ctx.font = '18px -apple-system,sans-serif'; ctx.fillText(`Page ${i + 1} of ${q.pages.length}`, PAGE_W - 130, PAGE_H - 16);
+    ctx.lineWidth = 1; ctx.strokeStyle = '#E4EFE7'; ctx.beginPath(); for (let g = 25; g < PAGE_W; g += 25) { if (g % 125) { ctx.moveTo(g, 0); ctx.lineTo(g, PAGE_H); } } for (let g = 25; g < PAGE_H; g += 25) { if (g % 125) { ctx.moveTo(0, g); ctx.lineTo(PAGE_W, g); } } ctx.stroke();
+    ctx.strokeStyle = '#CFE2D5'; ctx.lineWidth = 1.4; ctx.beginPath(); for (let g = 125; g < PAGE_W; g += 125) { ctx.moveTo(g, 0); ctx.lineTo(g, PAGE_H); } for (let g = 125; g < PAGE_H; g += 125) { ctx.moveTo(0, g); ctx.lineTo(PAGE_W, g); } ctx.stroke();
+    ctx.fillStyle = '#8A93A6'; ctx.font = '18px "Atkinson Hyperlegible",-apple-system,sans-serif'; ctx.textAlign = 'right'; ctx.fillText(`${i + 1} / ${q.pages.length}`, PAGE_W - 18, PAGE_H - 16); ctx.textAlign = 'left';
     const sel = Ink.sel && Ink.sel.page === i ? Ink.sel : null;
     pg.strokes.forEach((st, j) => drawStroke(ctx, st, sel && sel.idxs.has(j) ? [sel.dx, sel.dy] : null));
     drawMarks(ctx, q, i);
@@ -1081,7 +1243,7 @@ function setTool(t) { if (t === 'eraser' && Ink.tool !== 'eraser') Ink.prevTool 
 /* ========== pen popover ========== */
 let popEl = null;
 function closePop() { if (popEl) { popEl.remove(); popEl = null; } }
-function updPenBtn() { $('#penSw').style.background = S.color; $('#penLbl').textContent = 'Pen ' + S.size; }
+function updPenBtn() { const d = $('#penSw'); const px = clamp(4 + S.size * 1.2, 5, 18); d.style.width = d.style.height = px + 'px'; d.style.background = S.color; $('#penLbl').textContent = S.size; }
 function penPop() {
   if (popEl) { closePop(); return; }
   const r = $('#tbPen').getBoundingClientRect();
@@ -1091,10 +1253,12 @@ function penPop() {
   <label>Stabilization <span id="pSt">${Math.round(S.stab * 100)}%</span></label><input type="range" id="pStab" min="0" max="0.9" step="0.05" value="${S.stab}">
   <label>Pen colour</label><div class="sws" id="pCols">${PEN_COLORS.map(c => `<span data-c="${c}" style="background:${c}" class="${c === S.color ? 'sel' : ''}"></span>`).join('')}<input type="color" id="pCustom" value="${S.color}"></div>
   <label>Highlighter colour</label><div class="sws" id="hCols">${HL_COLORS.map(c => `<span data-c="${c}" style="background:${c}" class="${c === S.hlColor ? 'sel' : ''}"></span>`).join('')}</div>
-  <div class="chk"><input type="checkbox" id="pPen" ${S.penOnly ? 'checked' : ''}><span>Apple Pencil only (palm rejection)</span></div>
-  <div class="chk"><input type="checkbox" id="pScr" ${S.scribble ? 'checked' : ''}><span>Scribble over ink to erase it</span></div>
-  <div class="chk"><input type="checkbox" id="pHold" ${S.holdLine ? 'checked' : ''}><span>Hold at the end of a stroke to make a straight line</span></div>
-  <p class="muted" style="margin:10px 0 0">Gestures: two-finger tap = undo, three-finger tap = redo, double tap with a finger = eraser on/off, pinch = zoom.</p>`;
+  <hr>
+  <label class="chk" style="color:var(--ink)"><input type="checkbox" id="pPen" ${S.penOnly ? 'checked' : ''}><span>Only the Apple Pencil draws. Fingers scroll and zoom.</span></label>
+  <label class="chk" style="color:var(--ink)"><input type="checkbox" id="pScr" ${S.scribble ? 'checked' : ''}><span>Scribble over ink to erase it</span></label>
+  <label class="chk" style="color:var(--ink)"><input type="checkbox" id="pHold" ${S.holdLine ? 'checked' : ''}><span>Hold at the end of a stroke to straighten it</span></label>
+  <hr>
+  <p class="muted" style="margin:8px 0 0;line-height:1.5">Two-finger tap undoes, three-finger tap redoes. Double tap with a finger to switch to the eraser and back.</p>`;
   document.body.appendChild(popEl);
   const p = popEl;
   $('#pSize', p).oninput = e => { S.size = +e.target.value; $('#pSz', p).textContent = S.size; saveSettings(); updPenBtn(); };
@@ -1122,23 +1286,23 @@ function topicStats() {
 function openProgress() {
   const rows = topicStats(); const tried = rows.reduce((a, r) => a + r.tried, 0); const good = rows.reduce((a, r) => a + r.c + 0.5 * r.p, 0); const hints = rows.reduce((a, r) => a + r.hints, 0);
   const weak = rows.filter(r => r.tried && r.acc < 0.7);
-  const bar = r => r.acc == null ? '<span class="muted">not tried</span>' : `<div class="meter" style="width:140px"><i style="width:${Math.round(r.acc * 100)}%;background:${r.acc >= 0.8 ? 'var(--good)' : r.acc >= 0.5 ? 'var(--warn)' : 'var(--bad)'}"></i></div><span class="muted">${Math.round(r.acc * 100)}%</span>`;
-  const m = modal(`<h2>What you're struggling with</h2>
-  <div class="kpis"><div class="kpi"><b>${W.sessions.length}</b><span class="muted">sessions</span></div><div class="kpi"><b>${tried}</b><span class="muted">questions tried</span></div><div class="kpi"><b>${tried ? Math.round(100 * good / tried) + '%' : '-'}</b><span class="muted">accuracy</span></div><div class="kpi"><b>${hints}</b><span class="muted">hints used</span></div></div>
-  <h3>Weakest topics</h3>${weak.length ? `<p>${weak.slice(0, 6).map(r => `<span class="badge incorrect" style="margin:2px;display:inline-block">${esc(r.topic)}</span>`).join(' ')}</p>` : '<p class="muted">No weak topics yet. Check more answers to build your profile.</p>'}
-  <div class="row" style="flex-wrap:wrap"><button class="pri" id="prPractice" ${weak.length ? '' : 'disabled'}>Make a practice session on my weak topics</button><button id="prCoach" ${tried ? '' : 'disabled'}>AI study coach summary</button></div>
+  const bar = r => r.acc == null ? '<span class="muted">not tried</span>' : `<span class="bar"><i style="width:${Math.round(r.acc * 100)}%;background:${r.acc >= 0.8 ? 'var(--green)' : r.acc >= 0.5 ? '#D9A441' : 'var(--red)'}"></i></span>${Math.round(r.acc * 100)}%`;
+  const m = modal(`<h2>Where you're struggling</h2>
+  <div class="kpis"><div class="kpi"><b>${tried}</b><span>questions tried</span></div><div class="kpi"><b>${tried ? Math.round(100 * good / tried) + '%' : 'None yet'}</b><span>right overall</span></div><div class="kpi"><b>${hints}</b><span>hints used</span></div></div>
+  <h3>Topics to work on</h3>${weak.length ? `<div class="weak">${weak.slice(0, 8).map(r => `<span>${esc(r.topic)}</span>`).join('')}</div>` : '<p class="muted">Nothing below 70% yet. Check a few more answers and this fills in.</p>'}
+  <div class="row" style="flex-wrap:wrap"><button class="mark" id="prPractice" ${weak.length ? '' : 'disabled'}>Practise these topics</button><button id="prCoach" ${tried ? '' : 'disabled'}>Get a study plan</button></div>
   <div id="prCoachOut"></div>
-  <h3>By topic</h3><table class="st"><tr><th>Topic</th><th>Class</th><th>Tried</th><th>Accuracy</th><th>Hints</th></tr>${rows.map(r => `<tr><td>${esc(r.topic)}</td><td class="muted">${esc(r.folder)}</td><td>${r.tried}/${r.total}</td><td><div class="row">${bar(r)}</div></td><td>${r.hints}</td></tr>`).join('') || '<tr><td colspan="5" class="muted">No questions yet.</td></tr>'}</table>
+  <h3>Every topic</h3><table class="st"><tr><th>Topic</th><th>Class</th><th>Tried</th><th>Right</th><th>Hints</th></tr>${rows.map(r => `<tr><td>${esc(r.topic)}</td><td class="muted">${esc(r.folder)}</td><td>${r.tried}/${r.total}</td><td>${bar(r)}</td><td>${r.hints}</td></tr>`).join('') || '<tr><td colspan="5" class="muted">No questions yet.</td></tr>'}</table>
   <div class="foot"><button data-x>Close</button></div>`, { wide: true });
   $('[data-x]', m).onclick = () => m.remove();
   $('#prPractice', m).onclick = () => { m.remove(); newSessionModal({ title: 'Weak topics review', topic: weak.slice(0, 6).map(r => r.topic).join(', '), count: 10 }); };
   $('#prCoach', m).onclick = async () => {
-    const out = $('#prCoachOut', m); out.innerHTML = '<p><span class="spin"></span>Reading your results...</p>';
+    const out = $('#prCoachOut', m); out.innerHTML = '<p><span class="spin"></span>Reading your results</p>';
     try {
       const table = rows.filter(r => r.tried).map(r => `${r.topic} (${r.folder}): tried ${r.tried}, correct ${r.c}, partly ${r.p}, wrong ${r.w}, hints ${r.hints}`).join('\n');
       const feedback = W.sessions.flatMap(s => s.questions.filter(q => q.status === 'incorrect' || q.status === 'partial').slice(-4).map(q => `- ${q.topic || s.title}: ${(q.feedback || '').slice(0, 220)}`)).slice(-20).join('\n');
       const r = await gemini([{ text: `You are a study coach for a university student. Here are their practice results by topic:\n${table}\nRecent tutor feedback on mistakes:\n${feedback}\nRespond ONLY with JSON {"text": string}. In text: name the 2 to 4 topics they struggle with most, the specific recurring mistakes you can see, and a concrete plan for the next study session (bullet list with "- "). Be direct and specific. Math in $...$. Do not use em dashes.` }]);
-      out.innerHTML = `<div class="msg" style="margin-top:10px">${mdHtml(r.text || '')}</div>`; typeset(out);
+      out.innerHTML = `<div class="msg ai" style="margin-top:14px">${mdHtml(r.text || '')}</div>`; typeset(out);
     } catch (e) { out.innerHTML = `<p class="muted">${esc(e.message)}</p>`; }
   };
 }
@@ -1146,20 +1310,20 @@ function openProgress() {
 /* ========== settings ========== */
 function openSettings() {
   const origin = location.origin;
-  const m = modal(`<h2>Settings and sync</h2>
+  const m = modal(`<h2>Settings</h2>
   <h3>Google Drive sync</h3>
-  <p class="muted">Your folders, sessions, handwriting and uploaded files are saved in a hidden app folder in your own Google Drive (appDataFolder). Folio can only see its own files, not the rest of your Drive. Use the same Google account on your laptop and iPad.</p>
-  <label>Google OAuth Client ID</label><input id="sCid" value="${esc(clientId())}" placeholder="xxxxxxxx.apps.googleusercontent.com">
-  <p class="muted">Authorized JavaScript origin for this site: <code class="k">${esc(origin)}</code></p>
-  <div class="row" style="flex-wrap:wrap"><button class="pri" id="sConnect">${tokenOk() ? 'Sync now' : 'Connect Google Drive'}</button>${localStorage.getItem('folio.driveConnected') ? '<button id="sDisc">Disconnect</button>' : ''}<span class="muted" id="sState">${esc($('#syncPill').textContent)}</span></div>
-  <h3>AI (Google Gemini)</h3>
-  <p class="muted">Powers question extraction, grading, hints, diagrams and multiple choice. Get a free key at aistudio.google.com/app/apikey and paste it here. It stays in this browser${S.syncKey ? ' and in your private Drive app folder so your other devices get it' : ''}.</p>
-  <label>Gemini API key</label><input id="sKey" type="password" value="${esc(S.geminiKey)}" placeholder="AIza..." autocomplete="off">
-  <label>Model</label><div class="row"><select id="sModel"><option value="${esc(S.model)}">${esc(S.model)}</option></select><button id="sLoad" style="white-space:nowrap">Load models</button></div>
-  <div class="chk row" style="margin-top:10px"><input type="checkbox" id="sSyncKey" ${S.syncKey ? 'checked' : ''}><span>Sync the key to my other devices through my Drive app folder</span></div>
-  <div class="row" style="margin-top:10px"><button class="pri" id="sSaveAI">Save AI settings</button><button id="sTest">Test AI</button><span class="muted" id="sAIState"></span></div>
+  <p class="muted">Classes, sessions, handwriting and uploaded files are saved to a hidden Folio folder in your own Google Drive. Folio can't see anything else in your Drive. Sign in with the same Google account on your laptop and iPad.</p>
+  <div class="row" style="flex-wrap:wrap;margin-top:12px"><button class="mark" id="sConnect">${tokenOk() ? 'Sync now' : 'Connect Google Drive'}</button>${localStorage.getItem('folio.driveConnected') ? '<button id="sDisc">Disconnect this device</button>' : ''}<span class="muted" id="sState">${esc($('#syncPill').textContent)}</span></div>
+  <details style="margin-top:12px"><summary class="muted" style="cursor:pointer">Google sign-in client</summary><label>OAuth Client ID</label><input id="sCid" value="${esc(clientId())}"><p class="muted">Authorized JavaScript origin: <code class="k">${esc(origin)}</code></p></details>
+  <h3>Gemini key</h3>
+  <p class="muted">The tutor runs on Google Gemini. Copy your key from aistudio.google.com/app/apikey and paste it here.</p>
+  <label for="sKey">Gemini API key</label><input id="sKey" type="password" value="${esc(S.geminiKey)}" placeholder="AIza" autocomplete="off" spellcheck="false">
+  <label class="chk" style="color:var(--ink)"><input type="checkbox" id="sSyncKey" ${S.syncKey ? 'checked' : ''}><span>Send the key to my other devices through my Drive</span></label>
+  <label for="sModel">Model</label><div class="row"><select id="sModel"><option value="${esc(S.model)}">${esc(S.model)}</option></select><button id="sLoad" style="white-space:nowrap">Show all models</button></div>
+  <div class="row" style="margin-top:14px"><button class="mark" id="sSaveAI">Save AI settings</button><button id="sTest">Test the tutor</button><span class="muted" id="sAIState"></span></div>
   <h3>Backup</h3>
-  <div class="row" style="flex-wrap:wrap"><button id="sExport">Export backup (.json)</button><label style="margin:0"><span class="muted" style="display:block;margin-bottom:4px">Import a Folio backup (merges, nothing is deleted)</span><input type="file" id="sImport" accept="application/json,.json"></label></div>
+  <p class="muted">A backup file holds every class, session and drawing. Importing one adds to what's here and never deletes anything.</p>
+  <div class="row" style="flex-wrap:wrap"><button id="sExport">Download backup</button><button id="sImportBtn">Import backup</button><input type="file" id="sImport" accept="application/json,.json" class="hidden"></div>
   <div class="foot"><button data-x>Close</button></div>`);
   $('[data-x]', m).onclick = () => m.remove();
   $('#sConnect', m).onclick = () => {
@@ -1186,6 +1350,7 @@ function openSettings() {
     try { const r = await gemini([{ text: 'Respond ONLY with JSON {"ok": true, "msg": "a 5 word greeting for a student"}' }]); $('#sAIState', m).textContent = 'Working: ' + (r.msg || 'ok'); }
     catch (e) { $('#sAIState', m).textContent = e.message; }
   };
+  $('#sImportBtn', m).onclick = () => $('#sImport', m).click();
   $('#sExport', m).onclick = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(W)], { type: 'application/json' })); a.download = 'folio-backup-' + new Date().toISOString().slice(0, 10) + '.json'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); };
   $('#sImport', m).onchange = async e => {
     const f = e.target.files[0]; if (!f) return;
