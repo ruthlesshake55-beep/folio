@@ -1,0 +1,1273 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#1d2433">
+<title>Folio</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.css">
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js"></script>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/contrib/auto-render.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script async defer src="https://accounts.google.com/gsi/client"></script>
+<style>
+:root{--bg:#f4f5f8;--ink:#1d2433;--mut:#6b7385;--line:#dfe3ea;--acc:#3b6cf6;--good:#16a34a;--bad:#dc2626;--warn:#d97706;--bar:#1d2433;--bar2:#2c3549;--bar3:#3a4560}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;color:var(--ink);background:var(--bg);-webkit-tap-highlight-color:transparent}
+body{overscroll-behavior:none;overflow:hidden}
+button{font:inherit;font-size:14px;color:inherit;cursor:pointer;border:1px solid var(--line);background:#fff;border-radius:10px;padding:8px 12px;-webkit-user-select:none;user-select:none}
+button.pri{background:var(--acc);border-color:var(--acc);color:#fff}
+button.danger{background:var(--bad);border-color:var(--bad);color:#fff}
+button.ghost{background:transparent;border-color:transparent}
+button:disabled{opacity:.5;cursor:default}
+input,select,textarea{font:inherit;font-size:15px;border:1px solid var(--line);border-radius:10px;padding:9px 11px;background:#fff;color:inherit;width:100%}
+input[type=range]{padding:0;border:0}
+input[type=checkbox]{width:auto}
+input[type=color]{padding:2px;height:34px;width:50px}
+.hidden{display:none!important}
+.row{display:flex;gap:8px;align-items:center}
+.muted{color:var(--mut);font-size:13px}
+.screen{display:flex;flex-direction:column;height:100%;height:100dvh}
+header.top{display:flex;align-items:center;gap:8px;padding:10px 16px;padding-top:max(10px,env(safe-area-inset-top));background:var(--bar);color:#fff}
+header.top .logo{font-weight:800;font-size:21px;letter-spacing:.3px;margin-right:auto}
+header.top button{background:var(--bar2);border-color:var(--bar3);color:#fff}
+.pill{font-size:13px;padding:6px 11px;border-radius:99px;background:var(--bar2);border:1px solid var(--bar3);color:#cfd6e4;cursor:pointer;white-space:nowrap}
+.pill.on{color:#86efac}.pill.err{color:#fca5a5}.pill.paused{color:#fde68a}
+.homebody{flex:1;display:flex;min-height:0}
+aside.folders{width:240px;padding:14px;border-right:1px solid var(--line);overflow:auto;background:#fff;flex-shrink:0}
+aside h4{margin:4px 6px 10px;font-size:12px;text-transform:uppercase;color:var(--mut);letter-spacing:.06em}
+.fitem{display:flex;align-items:center;gap:9px;padding:9px 10px;border-radius:10px;cursor:pointer}
+.fitem:hover{background:#f6f7fa}
+.fitem.sel{background:#eef2ff;color:var(--acc);font-weight:600}
+.fitem .dot{width:10px;height:10px;border-radius:50%;flex-shrink:0}
+.fitem .cnt{margin-left:auto;color:var(--mut);font-size:12px}
+.fitem .ed{opacity:.5;padding:2px 6px;border:0;background:none;font-size:13px}
+main.sessions{flex:1;overflow:auto;padding:18px}
+.mhead{display:flex;align-items:center;gap:10px;margin-bottom:14px}
+.mhead h2{margin:0;font-size:22px;margin-right:auto}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:14px}
+.scard{background:#fff;border:1px solid var(--line);border-radius:14px;padding:14px;cursor:pointer;display:flex;flex-direction:column;gap:8px;transition:box-shadow .15s}
+.scard:hover{box-shadow:0 6px 18px #0000000f}
+.scard h3{margin:0;font-size:16px}
+.meter{height:7px;background:#eceff4;border-radius:9px;overflow:hidden;display:flex}
+.meter>i{display:block;height:100%}
+.empty{padding:50px 20px;text-align:center;color:var(--mut)}
+.banner{background:#fffbeb;border:1px solid #fde68a;color:#92400e;padding:10px 14px;border-radius:12px;margin-bottom:14px;display:flex;gap:10px;align-items:center}
+/* study */
+.tbar{display:flex;align-items:center;gap:6px;padding:6px 8px;padding-top:max(6px,env(safe-area-inset-top));background:var(--bar);color:#fff;min-height:58px;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;flex-shrink:0}
+.tbar::-webkit-scrollbar{display:none}
+.tbar button{background:var(--bar2);border-color:var(--bar3);color:#fff;padding:8px 9px;white-space:nowrap;flex-shrink:0}
+.tbar button.on{background:var(--acc);border-color:var(--acc)}
+.tbar button.go{background:var(--good);border-color:var(--good);font-weight:600}
+.tbar .sep{width:1px;height:30px;background:var(--bar3);margin:0 3px;flex-shrink:0}
+.qnav{display:flex;align-items:center;gap:6px;flex:1 0 auto;justify-content:center}
+.qprog{display:flex;flex-direction:column;gap:5px;width:150px}
+.qprog .lbl{font-size:13px;text-align:center;white-space:nowrap}
+.qprog .meter{background:var(--bar3)}
+.sw{width:18px;height:18px;border-radius:50%;border:2px solid #ffffff55;display:inline-block;vertical-align:middle}
+.studybody{flex:1;display:flex;min-height:0;position:relative}
+.work{flex:1;position:relative;display:flex;flex-direction:column;min-width:0}
+.qcard{background:#fff;border-bottom:1px solid var(--line);padding:12px 16px;max-height:40%;overflow:auto;font-size:17px;line-height:1.55;flex-shrink:0}
+.qcard.min .qbody{display:none}
+.qcard img{max-width:100%;max-height:320px;border:1px solid var(--line);border-radius:8px;margin-top:8px;display:block}
+.qtop{display:flex;gap:8px;align-items:center;margin-bottom:4px;flex-wrap:wrap}
+.qtop .sp{margin-left:auto}
+.qtop button{padding:4px 10px;font-size:13px}
+.badge{font-size:12px;padding:3px 9px;border-radius:99px;background:#eef2ff;color:var(--acc);font-weight:600}
+.badge.correct{background:#dcfce7;color:var(--good)}.badge.incorrect,.badge.blank{background:#fee2e2;color:var(--bad)}.badge.partial{background:#fef3c7;color:var(--warn)}.badge.new{background:#f1f5f9;color:var(--mut)}
+.choices{display:grid;gap:8px;margin-top:10px}
+.choice{text-align:left;padding:10px 12px;font-size:15px;display:flex;gap:10px}
+.choice b{color:var(--mut)}
+.choice.sel{border-color:var(--acc);background:#eef2ff}
+.choice.right{border-color:var(--good);background:#dcfce7}
+.choice.wrong{border-color:var(--bad);background:#fee2e2}
+.canvaswrap{flex:1;position:relative;overflow:hidden;background:#e4e7ec}
+.canvaswrap canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.floaty{position:absolute;right:12px;bottom:max(12px,env(safe-area-inset-bottom));display:flex;gap:6px;align-items:center;background:#ffffffee;padding:6px;border-radius:12px;border:1px solid var(--line);box-shadow:0 4px 14px #0001}
+.floaty button{padding:6px 10px}
+#zoomLbl{min-width:58px}
+.selbar{position:absolute;display:flex;gap:6px;z-index:5}
+.selbar button{box-shadow:0 3px 10px #0002;padding:6px 10px}
+.panel{width:340px;border-left:1px solid var(--line);background:#fff;display:flex;flex-direction:column;min-height:0;flex-shrink:0}
+.panel.closed{display:none}
+.phead{display:flex;gap:6px;padding:10px;border-bottom:1px solid var(--line);flex-wrap:wrap;align-items:center}
+.phead b{margin-right:auto}
+.phead button{padding:6px 10px;font-size:13px}
+.msgs{flex:1;overflow:auto;padding:12px;display:flex;flex-direction:column;gap:10px}
+.msg{padding:10px 12px;border-radius:12px;background:#f3f5f9;line-height:1.5;font-size:15px;overflow-wrap:anywhere}
+.msg.user{background:#eef2ff;align-self:flex-end;max-width:88%}
+.msg.err{background:#fef2f2;color:#991b1b}
+.msg .svgbox{margin-top:8px;background:#fff;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.msg .svgbox svg{width:100%;height:auto;display:block}
+.msg .vt{font-weight:700;margin-bottom:4px}
+.msg .vt.correct{color:var(--good)}.msg .vt.incorrect,.msg .vt.blank{color:var(--bad)}.msg .vt.partial{color:var(--warn)}
+.msg ul{margin:4px 0;padding-left:20px}
+.katex-display{overflow-x:auto;overflow-y:hidden}
+.pinput{display:flex;gap:6px;padding:10px;border-top:1px solid var(--line);padding-bottom:max(10px,env(safe-area-inset-bottom))}
+.pinput textarea{resize:none;height:46px}
+.pop{position:fixed;z-index:50;background:#fff;color:var(--ink);border:1px solid var(--line);border-radius:14px;padding:14px;box-shadow:0 14px 34px #0003;width:300px}
+.pop label{display:flex;justify-content:space-between;font-size:13px;color:var(--mut);margin:10px 0 4px}
+.pop .sws{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.pop .sws span{width:28px;height:28px;border-radius:50%;cursor:pointer;border:3px solid #fff;box-shadow:0 0 0 1px var(--line)}
+.pop .sws span.sel{box-shadow:0 0 0 2px var(--acc)}
+.pop .chk{display:flex;gap:8px;align-items:center;margin-top:8px;font-size:14px;color:var(--ink)}
+.modalbg{position:fixed;inset:0;background:#0007;z-index:60;display:flex;align-items:center;justify-content:center;padding:16px}
+.modal{background:#fff;border-radius:16px;max-width:580px;width:100%;max-height:92vh;overflow:auto;padding:20px}
+.modal h2{margin:0 0 10px}
+.modal h3{margin:18px 0 6px}
+.modal label{display:block;font-size:13px;color:var(--mut);margin:12px 0 5px}
+.modal .foot{display:flex;gap:8px;justify-content:flex-end;margin-top:16px;flex-wrap:wrap}
+.tabs{display:flex;gap:6px;margin-top:14px;flex-wrap:wrap}
+.tabs button.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+table.st{width:100%;border-collapse:collapse;font-size:14px}
+table.st td,table.st th{padding:8px 6px;border-bottom:1px solid var(--line);text-align:left}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px;margin:10px 0}
+.kpi{background:#f6f7fa;border-radius:12px;padding:12px}
+.kpi b{display:block;font-size:22px}
+.toast{position:fixed;left:50%;top:72px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:11px 16px;border-radius:12px;z-index:90;max-width:90vw;font-size:14px;box-shadow:0 8px 20px #0003}
+.spin{display:inline-block;width:14px;height:14px;border:2px solid #3b6cf633;border-top-color:var(--acc);border-radius:50%;animation:sp 1s linear infinite;vertical-align:-2px;margin-right:6px}
+@keyframes sp{to{transform:rotate(360deg)}}
+code.k{background:#f1f5f9;padding:2px 6px;border-radius:6px;font-size:13px;word-break:break-all}
+@media (max-width:900px){.panel{position:absolute;right:0;top:0;bottom:0;width:min(370px,92%);z-index:20;box-shadow:-10px 0 24px #0002}}
+@media (max-width:1300px){#syncPill2{display:none}}
+@media (max-width:640px){aside.folders{display:none}}
+</style>
+</head>
+<body>
+
+<!-- HOME -->
+<div id="home" class="screen">
+  <header class="top">
+    <div class="logo">Folio</div>
+    <span class="pill" id="syncPill" title="Google Drive sync">Drive: off</span>
+    <button id="btnProgress">Progress</button>
+    <button id="btnSettings">Settings</button>
+  </header>
+  <div class="homebody">
+    <aside class="folders">
+      <h4>Classes</h4>
+      <div id="folderList"></div>
+      <button style="width:100%;margin-top:10px" id="btnNewFolder">+ New class folder</button>
+    </aside>
+    <main class="sessions">
+      <div id="homeBanner"></div>
+      <div class="mhead">
+        <h2 id="folderTitle">All sessions</h2>
+        <select id="folderMobile" style="width:auto;display:none"></select>
+        <button class="pri" id="btnNewSession">+ New session</button>
+      </div>
+      <div id="sessionGrid" class="grid"></div>
+    </main>
+  </div>
+</div>
+
+<!-- STUDY -->
+<div id="study" class="screen hidden">
+  <div class="tbar" id="tbar">
+    <button id="tbHome" title="Back to sessions">&#8249;</button>
+    <div class="sep"></div>
+    <button id="tbPen" title="Pencil thickness, stabilization and colour"><span class="sw" id="penSw"></span> <span id="penLbl">Pen</span> &#9662;</button>
+    <button data-tool="pen" class="on" title="Pen (P)">&#9998;</button>
+    <button data-tool="hl" title="Highlighter (H)">&#9646; HL</button>
+    <button data-tool="eraser" title="Eraser (E)">Erase</button>
+    <button data-tool="lasso" title="Lasso select (L)">Lasso</button>
+    <button id="tbUndo" title="Undo (two-finger tap)">&#8630;</button>
+    <button id="tbRedo" title="Redo (three-finger tap)">&#8631;</button>
+    <div class="qnav">
+      <button id="tbPrev" title="Previous question">&#8249; Prev</button>
+      <div class="qprog"><div class="lbl" id="qLbl">Question 1 of 1</div><div class="meter" id="qMeter"></div></div>
+      <button id="tbCheck" class="go" title="Check answer">Check answer</button>
+      <button id="tbNext" title="Next question">Next &#8250;</button>
+    </div>
+    <div class="sep"></div>
+    <button id="tbPanel" class="on" title="Open or close the AI panel">AI panel</button>
+    <button id="tbHint" title="Ask AI for a hint">Hint</button>
+    <button id="tbMC" title="Switch to multiple choice">Multi-choice</button>
+    <span class="pill" id="syncPill2" title="Google Drive sync">Drive</span>
+  </div>
+  <div class="studybody">
+    <div class="work">
+      <div class="qcard" id="qcard"></div>
+      <div class="canvaswrap" id="cwrap">
+        <canvas id="ink"></canvas>
+        <canvas id="live"></canvas>
+        <div class="selbar hidden" id="selbar"><button id="selDel" class="danger">Delete</button><button id="selDone">Done</button></div>
+        <div class="floaty">
+          <button id="zOut" title="Zoom out">&minus;</button>
+          <button id="zoomLbl" title="Fit to width">100%</button>
+          <button id="zIn" title="Zoom in">+</button>
+          <button id="addPage" title="Add a page to this question">+ Page</button>
+          <button id="clearWork" title="Clear all work on this question">Clear</button>
+        </div>
+      </div>
+    </div>
+    <div class="panel" id="panel">
+      <div class="phead"><b>AI tutor</b><button id="pSolution">Full solution</button><button id="pClearMarks">Clear marks</button><button id="pClose">&#10005;</button></div>
+      <div class="msgs" id="msgs"></div>
+      <div class="pinput"><textarea id="chatIn" placeholder="Ask about this question..."></textarea><button class="pri" id="chatSend">Send</button></div>
+    </div>
+  </div>
+</div>
+
+<script>
+'use strict';
+/* ========== constants & helpers ========== */
+const DEFAULT_CLIENT_ID = '';
+const SCOPE = 'https://www.googleapis.com/auth/drive.appdata';
+const WS_FILE = 'folio-workspace.json';
+const PAGE_W = 1000, PAGE_H = 1300, GAP = 40;
+const PEN_COLORS = ['#111827','#2563eb','#dc2626','#16a34a','#7c3aed','#ea580c'];
+const HL_COLORS = ['#facc15','#86efac','#93c5fd','#f9a8d4','#fdba74'];
+const F_COLORS = ['#3b6cf6','#16a34a','#dc2626','#d97706','#7c3aed','#0891b2','#db2777'];
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const r1 = n => Math.round(n * 10) / 10;
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+function toast(msg, ms = 3200) { const t = document.createElement('div'); t.className = 'toast'; t.textContent = msg; document.body.appendChild(t); setTimeout(() => t.remove(), ms); }
+function shuffle(a) { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+
+/* ========== settings ========== */
+let S = loadSettings();
+function loadSettings() {
+  let s = {}; try { s = JSON.parse(localStorage.getItem('folio.settings') || '{}'); } catch {}
+  return Object.assign({ clientId: '', geminiKey: '', model: 'gemini-flash-latest', syncKey: true, sharedAt: 0,
+    size: 3, stab: 0.45, color: '#111827', hlColor: '#facc15', penOnly: false, scribble: true, holdLine: true }, s);
+}
+function saveSettings() { localStorage.setItem('folio.settings', JSON.stringify(S)); }
+const clientId = () => (S.clientId || DEFAULT_CLIENT_ID).trim();
+
+/* ========== local storage (IndexedDB) ========== */
+const store = {
+  db: null,
+  async open() { try { this.db = await new Promise((res, rej) => { const r = indexedDB.open('folio', 1); r.onupgradeneeded = () => r.result.createObjectStore('kv'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }); } catch { this.db = null; } },
+  get(k) { if (!this.db) { try { return Promise.resolve(JSON.parse(localStorage.getItem('folio.kv.' + k) || 'null') ?? undefined); } catch { return Promise.resolve(undefined); } }
+    return new Promise((res, rej) => { const q = this.db.transaction('kv').objectStore('kv').get(k); q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error); }); },
+  set(k, v) { if (!this.db) { try { localStorage.setItem('folio.kv.' + k, JSON.stringify(v)); } catch {} return Promise.resolve(); }
+    return new Promise((res, rej) => { const tx = this.db.transaction('kv', 'readwrite'); tx.objectStore('kv').put(v, k); tx.oncomplete = () => res(); tx.onerror = () => rej(tx.error); }); },
+  del(k) { if (!this.db) { localStorage.removeItem('folio.kv.' + k); return Promise.resolve(); }
+    return new Promise(res => { const tx = this.db.transaction('kv', 'readwrite'); tx.objectStore('kv').delete(k); tx.oncomplete = () => res(); tx.onerror = () => res(); }); }
+};
+
+/* ========== workspace ========== */
+let W = { version: 1, folders: [], sessions: [], deleted: {}, shared: {} };
+let persistT = 0;
+function save() {
+  clearTimeout(persistT);
+  persistT = setTimeout(flushSave, 300);
+  scheduleSync();
+}
+function flushSave() { clearTimeout(persistT); return store.set('workspace', W).catch(e => toast('Could not save on this device: ' + e.message)); }
+function touch(o) { if (o) o.updatedAt = Date.now(); }
+const getSession = id => W.sessions.find(s => s.id === id);
+const folderById = id => W.folders.find(f => f.id === id);
+function newQ(x = {}) {
+  return { id: uid(), text: String(x.text || '').trim(), topic: String(x.topic || '').trim(), answer: String(x.answer || '').trim(),
+    imageRef: x.imageRef || null, pages: [{ strokes: [] }], status: 'new', score: null, attempts: 0, hints: 0, marks: [], chat: [],
+    mc: false, choices: null, correctIndex: null, picked: null, history: [] };
+}
+function mergeWs(a, b) {
+  const del = { ...(a.deleted || {}) };
+  for (const [k, v] of Object.entries(b.deleted || {})) del[k] = Math.max(del[k] || 0, v);
+  const ml = (x = [], y = []) => { const m = new Map(); for (const it of [...x, ...y]) { const e = m.get(it.id); if (!e || (it.updatedAt || 0) > (e.updatedAt || 0)) m.set(it.id, it); }
+    return [...m.values()].filter(it => !(del[it.id] && del[it.id] >= (it.updatedAt || 0))); };
+  const sa = a.shared || {}, sb = b.shared || {};
+  return { version: 1, folders: ml(a.folders, b.folders), sessions: ml(a.sessions, b.sessions), deleted: del, shared: (sb.updatedAt || 0) > (sa.updatedAt || 0) ? sb : sa };
+}
+function applyShared() {
+  const sh = W.shared;
+  if (sh && (sh.updatedAt || 0) > (S.sharedAt || 0)) {
+    if (sh.geminiKey) S.geminiKey = sh.geminiKey;
+    if (sh.model) S.model = sh.model;
+    S.sharedAt = sh.updatedAt; saveSettings();
+  }
+}
+
+/* ========== Google Drive (GIS + appDataFolder) ========== */
+const Drive = { token: null, exp: 0, fileId: null, client: null, cid: null };
+let syncing = false, syncAgain = false, syncT = 0, lastSync = 0;
+const tokenOk = () => Drive.token && Date.now() < Drive.exp;
+function setSync(state, extra = '') {
+  const txt = { off: 'Drive: not connected', paused: 'Drive: tap to resume', syncing: 'Drive: syncing...', on: 'Drive: synced' + (extra ? ' ' + extra : ''), err: 'Drive: ' + (extra || 'error'), expired: 'Drive: tap to reconnect' }[state] || state;
+  for (const p of [$('#syncPill'), $('#syncPill2')]) { p.textContent = txt; p.className = 'pill ' + (state === 'on' ? 'on' : state === 'err' ? 'err' : (state === 'paused' || state === 'expired') ? 'paused' : ''); }
+  Drive.state = state; renderBanner();
+}
+function gisReady() { return !!(window.google && google.accounts && google.accounts.oauth2); }
+function initTokenClient() {
+  const cid = clientId();
+  if (!cid) return false;
+  if (!gisReady()) return false;
+  if (Drive.client && Drive.cid === cid) return true;
+  Drive.cid = cid;
+  Drive.client = google.accounts.oauth2.initTokenClient({
+    client_id: cid, scope: SCOPE,
+    callback: r => {
+      if (r.error) { setSync('err', r.error); return; }
+      if (!google.accounts.oauth2.hasGrantedAllScopes(r, SCOPE)) { setSync('err', 'permission not granted'); toast('Folio needs the "app data" permission to sync. Try again and allow it.'); return; }
+      Drive.token = r.access_token; Drive.exp = Date.now() + (Number(r.expires_in || 3600) - 120) * 1000;
+      localStorage.setItem('folio.driveConnected', '1');
+      setSync('on'); syncNow();
+    },
+    error_callback: e => { setSync(localStorage.getItem('folio.driveConnected') ? 'expired' : 'off'); if (e && e.type !== 'popup_closed') toast('Google sign-in: ' + (e.message || e.type)); }
+  });
+  return true;
+}
+function connectDrive() {
+  if (!clientId()) { toast('Add your Google OAuth Client ID in Settings first.'); openSettings(); return; }
+  if (!gisReady()) { toast('Google sign-in is still loading. Try again in a second.'); return; }
+  initTokenClient();
+  Drive.client.requestAccessToken({ prompt: localStorage.getItem('folio.driveConnected') ? '' : 'consent' });
+}
+function disconnectDrive() {
+  if (Drive.token && gisReady()) google.accounts.oauth2.revoke(Drive.token, () => {});
+  Drive.token = null; Drive.exp = 0; Drive.fileId = null; localStorage.removeItem('folio.driveConnected'); setSync('off');
+}
+async function driveFetch(url, opts = {}) {
+  if (!tokenOk()) { setSync('expired'); throw new Error('Google Drive session expired'); }
+  const r = await fetch(url, { ...opts, headers: { ...(opts.headers || {}), Authorization: 'Bearer ' + Drive.token } });
+  if (r.status === 401) { Drive.token = null; setSync('expired'); throw new Error('Google Drive session expired'); }
+  if (!r.ok) { let m = r.status + ''; try { m = (await r.json()).error.message; } catch {} throw new Error('Drive: ' + m); }
+  return r;
+}
+function multipartBody(meta, content, mime) {
+  const b = 'folio' + uid();
+  return { type: 'multipart/related; boundary=' + b,
+    body: new Blob([`--${b}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify(meta)}\r\n--${b}\r\nContent-Type: ${mime}\r\n\r\n`, content, `\r\n--${b}--`]) };
+}
+async function driveUploadBlob(name, mime, blob) {
+  const mp = multipartBody({ name: 'src-' + name, parents: ['appDataFolder'] }, blob, mime || 'application/octet-stream');
+  const r = await driveFetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id', { method: 'POST', headers: { 'Content-Type': mp.type }, body: mp.body });
+  return (await r.json()).id;
+}
+function scheduleSync() { clearTimeout(syncT); if (tokenOk()) syncT = setTimeout(syncNow, 3500); }
+async function syncNow() {
+  if (!tokenOk()) { if (localStorage.getItem('folio.driveConnected')) setSync('expired'); return; }
+  if (Ink.action) { scheduleSync(); return; }
+  if (syncing) { syncAgain = true; return; }
+  syncing = true; setSync('syncing');
+  try {
+    // 1. upload any source files that only exist on this device
+    for (const s of W.sessions) for (const src of (s.sources || [])) {
+      if (src.driveId) continue;
+      const blob = await store.get('blob:' + src.id); if (!blob) continue;
+      src.driveId = await driveUploadBlob(src.name, src.mime, blob); touch(s);
+    }
+    // 2. pull
+    if (!Drive.fileId) {
+      const q = encodeURIComponent(`name='${WS_FILE}'`);
+      const r = await (await driveFetch(`https://www.googleapis.com/drive/v3/files?spaces=appDataFolder&q=${q}&fields=files(id,modifiedTime)&orderBy=modifiedTime%20desc&pageSize=10`)).json();
+      Drive.fileId = r.files && r.files[0] ? r.files[0].id : null;
+    }
+    if (Drive.fileId) {
+      const remote = await (await driveFetch(`https://www.googleapis.com/drive/v3/files/${Drive.fileId}?alt=media`)).json();
+      if (remote && Array.isArray(remote.sessions)) { W = mergeWs(W, remote); applyShared(); afterRemoteMerge(); }
+    }
+    // 3. push
+    const data = JSON.stringify(W);
+    if (Drive.fileId) {
+      await driveFetch(`https://www.googleapis.com/upload/drive/v3/files/${Drive.fileId}?uploadType=media`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: data });
+    } else {
+      const mp = multipartBody({ name: WS_FILE, parents: ['appDataFolder'], mimeType: 'application/json' }, data, 'application/json');
+      const r = await (await driveFetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id', { method: 'POST', headers: { 'Content-Type': mp.type }, body: mp.body })).json();
+      Drive.fileId = r.id;
+    }
+    await flushSave();
+    lastSync = Date.now();
+    setSync('on', new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }));
+  } catch (e) {
+    if (Drive.state !== 'expired') setSync('err', e.message.slice(0, 60));
+    console.warn('[Folio sync]', e);
+  } finally {
+    syncing = false;
+    if (syncAgain) { syncAgain = false; setTimeout(syncNow, 600); }
+  }
+}
+function afterRemoteMerge() {
+  if (!$('#home').classList.contains('hidden')) { renderHome(); return; }
+  const s = curS();
+  if (!s) { showHome(); toast('This session was deleted on another device.'); return; }
+  s.cur = clamp(s.cur || 0, 0, s.questions.length - 1);
+  renderQuestion(); render(); renderPanel();
+}
+async function openSource(src) {
+  let blob = await store.get('blob:' + src.id);
+  if (!blob && src.driveId) {
+    if (!tokenOk()) { toast('Connect Google Drive to open this file.'); return; }
+    blob = await (await driveFetch(`https://www.googleapis.com/drive/v3/files/${src.driveId}?alt=media`)).blob();
+    blob = new Blob([blob], { type: src.mime || blob.type });
+    await store.set('blob:' + src.id, blob);
+  }
+  if (!blob) { toast('File not found on this device or in Drive.'); return; }
+  const url = URL.createObjectURL(blob); window.open(url, '_blank'); setTimeout(() => URL.revokeObjectURL(url), 60000);
+}
+
+/* ========== Gemini ========== */
+async function gemini(parts, { json = true, temperature = 0.4 } = {}, retried = 0) {
+  if (!S.geminiKey) { openSettings(); throw new Error('Add your Gemini API key in Settings first.'); }
+  const model = (S.model || 'gemini-flash-latest').replace(/^models\//, '');
+  const body = { contents: [{ role: 'user', parts }], generationConfig: { temperature, ...(json ? { responseMimeType: 'application/json' } : {}) } };
+  const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': S.geminiKey }, body: JSON.stringify(body) });
+  let j = {}; try { j = await res.json(); } catch {}
+  if (!res.ok) {
+    if (res.status === 404 && !retried) { const best = await pickBestModel().catch(() => null); if (best && best !== model) { S.model = best; saveSettings(); return gemini(parts, { json, temperature }, 1); } }
+    if ((res.status === 429 || res.status === 503 || res.status === 500) && retried < 2) { await sleep(2500 * (retried + 1)); return gemini(parts, { json, temperature }, retried + 1); }
+    throw new Error((j.error && j.error.message) || ('AI request failed (' + res.status + ')'));
+  }
+  const cand = j.candidates && j.candidates[0];
+  const text = ((cand && cand.content && cand.content.parts) || []).map(p => p.text || '').join('');
+  if (!text) throw new Error('The AI returned nothing' + (cand && cand.finishReason ? ' (' + cand.finishReason + ')' : '') + '. Try again.');
+  return json ? parseJSON(text) : text;
+}
+function parseJSON(t) {
+  try { return JSON.parse(t); } catch {}
+  const s = t.replace(/^```(?:json)?/i, '').replace(/```\s*$/, '').trim();
+  try { return JSON.parse(s); } catch {}
+  const m = s.match(/[\[{][\s\S]*[\]}]/); if (m) { try { return JSON.parse(m[0]); } catch {} }
+  throw new Error('Could not read the AI response. Try again.');
+}
+async function listModels() {
+  const r = await fetch('https://generativelanguage.googleapis.com/v1beta/models?pageSize=200', { headers: { 'x-goog-api-key': S.geminiKey } });
+  const j = await r.json(); if (!r.ok) throw new Error((j.error && j.error.message) || r.status);
+  return (j.models || []).filter(m => (m.supportedGenerationMethods || []).includes('generateContent') && /gemini/i.test(m.name) && !/(tts|image|embedding|live|audio|robotics|computer|native)/i.test(m.name))
+    .map(m => ({ id: m.name.replace(/^models\//, ''), label: m.displayName || m.name }));
+}
+async function pickBestModel() {
+  const ms = await listModels(); const ids = ms.map(m => m.id);
+  if (ids.includes('gemini-flash-latest')) return 'gemini-flash-latest';
+  const ver = id => { const m = id.match(/gemini-(\d+(?:\.\d+)?)/); return m ? parseFloat(m[1]) : 0; };
+  const flash = ids.filter(i => /flash/.test(i) && !/lite|8b|exp|preview/.test(i)).sort((a, b) => ver(b) - ver(a));
+  return flash[0] || ids[0];
+}
+const imgPart = dataUrl => { const m = /^data:([^;]+);base64,(.*)$/.exec(dataUrl || ''); return m ? { inline_data: { mime_type: m[1], data: m[2] } } : null; };
+function cleanSvg(svg) {
+  if (!svg || typeof svg !== 'string' || !/<svg[\s>]/i.test(svg)) return '';
+  try {
+    const doc = new DOMParser().parseFromString(svg.slice(svg.search(/<svg[\s>]/i)), 'image/svg+xml');
+    const root = doc.documentElement; if (!root || root.nodeName.toLowerCase() !== 'svg' || doc.querySelector('parsererror')) return '';
+    root.querySelectorAll('script,foreignObject,iframe,image,use,animate,set').forEach(n => n.remove());
+    for (const el of [root, ...root.querySelectorAll('*')]) for (const a of [...el.attributes]) { if (/^on/i.test(a.name) || /javascript:/i.test(a.value) || /href$/i.test(a.name)) el.removeAttribute(a.name); }
+    if (!root.getAttribute('viewBox')) root.setAttribute('viewBox', '0 0 400 300');
+    root.removeAttribute('width'); root.removeAttribute('height');
+    return new XMLSerializer().serializeToString(root);
+  } catch { return ''; }
+}
+
+/* ========== math/markdown rendering ========== */
+function mdHtml(t) {
+  const lines = esc(t).split('\n'); let out = '', inList = false;
+  for (const ln of lines) {
+    const m = /^\s*(?:[-*]|\d+[.)])\s+(.*)$/.exec(ln);
+    if (m) { if (!inList) { out += '<ul>'; inList = true; } out += '<li>' + m[1] + '</li>'; continue; }
+    if (inList) { out += '</ul>'; inList = false; }
+    out += ln + '<br>';
+  }
+  if (inList) out += '</ul>';
+  return out.replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/(<br>)+$/, '');
+}
+function typeset(el) {
+  if (window.renderMathInElement) {
+    try { renderMathInElement(el, { delimiters: [{ left: '$$', right: '$$', display: true }, { left: '\\[', right: '\\]', display: true }, { left: '$', right: '$', display: false }, { left: '\\(', right: '\\)', display: false }], throwOnError: false }); } catch {}
+  } else setTimeout(() => window.renderMathInElement && typeset(el), 400);
+}
+
+/* ========== HOME ========== */
+let curFolder = 'all';
+function folderName(id) { const f = folderById(id); return f ? f.name : 'Unfiled'; }
+function qStats(s) {
+  const n = s.questions.length; let c = 0, p = 0, w = 0;
+  for (const q of s.questions) { if (q.status === 'correct') c++; else if (q.status === 'partial') p++; else if (q.status === 'incorrect' || q.status === 'blank') w++; }
+  return { n, c, p, w, done: c + p + w };
+}
+function meterHtml(st) {
+  if (!st.n) return '<div class="meter"></div>';
+  const pc = x => (100 * x / st.n).toFixed(1) + '%';
+  return `<div class="meter"><i style="width:${pc(st.c)};background:var(--good)"></i><i style="width:${pc(st.p)};background:var(--warn)"></i><i style="width:${pc(st.w)};background:var(--bad)"></i></div>`;
+}
+function renderHome() {
+  const fl = $('#folderList');
+  const cnt = id => W.sessions.filter(s => id === 'all' ? true : id === 'none' ? !folderById(s.folderId) : s.folderId === id).length;
+  const items = [{ id: 'all', name: 'All sessions', color: '#94a3b8' }, ...W.folders.slice().sort((a, b) => a.name.localeCompare(b.name)), { id: 'none', name: 'Unfiled', color: '#cbd5e1' }];
+  if (curFolder !== 'all' && curFolder !== 'none' && !folderById(curFolder)) curFolder = 'all';
+  fl.innerHTML = items.map(f => `<div class="fitem ${curFolder === f.id ? 'sel' : ''}" data-f="${f.id}"><span class="dot" style="background:${esc(f.color)}"></span><span>${esc(f.name)}</span><span class="cnt">${cnt(f.id)}</span>${f.id !== 'all' && f.id !== 'none' ? `<button class="ed" data-ef="${f.id}" title="Edit folder">&#8943;</button>` : ''}</div>`).join('');
+  $$('.fitem', fl).forEach(el => el.onclick = e => { if (e.target.dataset.ef) { editFolder(e.target.dataset.ef); return; } curFolder = el.dataset.f; renderHome(); });
+  const mob = $('#folderMobile');
+  mob.style.display = window.innerWidth <= 640 ? '' : 'none';
+  mob.innerHTML = items.map(f => `<option value="${f.id}" ${curFolder === f.id ? 'selected' : ''}>${esc(f.name)}</option>`).join('');
+  mob.onchange = () => { curFolder = mob.value; renderHome(); };
+  $('#folderTitle').textContent = items.find(f => f.id === curFolder)?.name || 'All sessions';
+  const list = W.sessions.filter(s => curFolder === 'all' ? true : curFolder === 'none' ? !folderById(s.folderId) : s.folderId === curFolder).sort((a, b) => (b.openedAt || b.updatedAt || 0) - (a.openedAt || a.updatedAt || 0));
+  const g = $('#sessionGrid');
+  if (!list.length) { g.innerHTML = `<div class="empty" style="grid-column:1/-1"><h3>No sessions here yet</h3><p>Create a session from a PDF, photos, a topic, or questions you type in.</p><button class="pri" onclick="newSessionModal()">+ New session</button></div>`; renderBanner(); return; }
+  g.innerHTML = list.map(s => { const st = qStats(s); const f = folderById(s.folderId);
+    return `<div class="scard" data-s="${s.id}"><div class="row"><span class="dot" style="width:10px;height:10px;border-radius:50%;background:${esc(f ? f.color : '#cbd5e1')}"></span><span class="muted">${esc(folderName(s.folderId))}</span><button class="ghost" style="margin-left:auto;padding:2px 8px" data-es="${s.id}" title="Edit session">&#8943;</button></div>
+    <h3>${esc(s.title)}</h3><div class="muted">${st.n} question${st.n === 1 ? '' : 's'} &middot; ${st.done} done${st.done ? ' &middot; ' + Math.round(100 * (st.c + 0.5 * st.p) / st.done) + '% right' : ''}</div>${meterHtml(st)}</div>`; }).join('');
+  $$('.scard', g).forEach(el => el.onclick = e => { if (e.target.dataset.es) { editSession(e.target.dataset.es); return; } openSession(el.dataset.s); });
+  renderBanner();
+}
+function renderBanner() {
+  const b = $('#homeBanner'); if (!b) return;
+  if (Drive.state === 'paused' || Drive.state === 'expired') b.innerHTML = `<div class="banner"><span>Google Drive sync is paused on this device. Tap to resume so your work saves to your other devices.</span><button class="pri" onclick="connectDrive()" style="margin-left:auto">Resume sync</button></div>`;
+  else if (!S.geminiKey || !clientId()) b.innerHTML = `<div class="banner"><span>${!clientId() ? 'Google Drive sync is not set up yet.' : ''} ${!S.geminiKey ? 'Add your Gemini API key to turn on AI grading, hints and question generation.' : ''}</span><button onclick="openSettings()" style="margin-left:auto">Open settings</button></div>`;
+  else b.innerHTML = '';
+}
+function folderOptions(sel) { return `<option value="">Unfiled</option>` + W.folders.map(f => `<option value="${f.id}" ${f.id === sel ? 'selected' : ''}>${esc(f.name)}</option>`).join(''); }
+function modal(html, { wide } = {}) {
+  const bg = document.createElement('div'); bg.className = 'modalbg';
+  bg.innerHTML = `<div class="modal" style="${wide ? 'max-width:900px' : ''}">${html}</div>`;
+  bg.addEventListener('pointerdown', e => { if (e.target === bg && !bg.dataset.lock) bg.remove(); });
+  document.body.appendChild(bg); return bg;
+}
+function confirmBox(msg, ok = 'Delete') {
+  return new Promise(res => { const m = modal(`<h2>Are you sure?</h2><p>${esc(msg)}</p><div class="foot"><button data-x>Cancel</button><button class="danger" data-ok>${esc(ok)}</button></div>`);
+    $('[data-x]', m).onclick = () => { m.remove(); res(false); }; $('[data-ok]', m).onclick = () => { m.remove(); res(true); }; });
+}
+function newFolder() {
+  const m = modal(`<h2>New class folder</h2><label>Name</label><input id="fName" placeholder="e.g. MATH 100"><label>Colour</label><div class="row" id="fCols">${F_COLORS.map((c, i) => `<span data-c="${c}" style="width:30px;height:30px;border-radius:50%;background:${c};cursor:pointer;border:3px solid ${i ? '#fff' : '#1d2433'}"></span>`).join('')}</div><div class="foot"><button data-x>Cancel</button><button class="pri" data-ok>Create</button></div>`);
+  let col = F_COLORS[0];
+  $$('#fCols span', m).forEach(sp => sp.onclick = () => { col = sp.dataset.c; $$('#fCols span', m).forEach(x => x.style.borderColor = x === sp ? '#1d2433' : '#fff'); });
+  $('#fName', m).focus();
+  $('[data-x]', m).onclick = () => m.remove();
+  $('[data-ok]', m).onclick = () => { const name = $('#fName', m).value.trim(); if (!name) return toast('Give the folder a name'); const f = { id: uid(), name, color: col, updatedAt: Date.now() }; W.folders.push(f); curFolder = f.id; save(); m.remove(); renderHome(); };
+}
+function editFolder(id) {
+  const f = folderById(id); if (!f) return;
+  const m = modal(`<h2>Edit folder</h2><label>Name</label><input id="fName" value="${esc(f.name)}"><div class="foot"><button class="danger" data-del style="margin-right:auto">Delete folder</button><button data-x>Cancel</button><button class="pri" data-ok>Save</button></div><p class="muted">Deleting a folder keeps its sessions (they move to Unfiled).</p>`);
+  $('[data-x]', m).onclick = () => m.remove();
+  $('[data-ok]', m).onclick = () => { f.name = $('#fName', m).value.trim() || f.name; touch(f); save(); m.remove(); renderHome(); };
+  $('[data-del]', m).onclick = async () => { m.remove(); if (!await confirmBox(`Delete the folder "${f.name}"? Its sessions are kept as Unfiled.`)) return;
+    W.folders = W.folders.filter(x => x.id !== id); W.deleted[id] = Date.now();
+    for (const s of W.sessions) if (s.folderId === id) { s.folderId = null; touch(s); }
+    save(); renderHome(); };
+}
+function editSession(id) {
+  const s = getSession(id); if (!s) return;
+  const srcs = (s.sources || []).map((x, i) => `<div class="row" style="margin-top:6px"><span style="flex:1">${esc(x.name)} <span class="muted">${x.driveId ? '(in Drive)' : '(this device)'}</span></span><button data-src="${i}">Open</button></div>`).join('') || '<p class="muted">No uploaded files.</p>';
+  const m = modal(`<h2>Edit session</h2><label>Title</label><input id="eTitle" value="${esc(s.title)}"><label>Folder</label><select id="eFolder">${folderOptions(s.folderId)}</select>
+  <h3>Uploaded files</h3>${srcs}
+  <h3>Questions</h3><p class="muted">Reset clears all handwriting, marks and results so you can redo the whole session.</p><button data-reset>Reset session</button>
+  <div class="foot"><button class="danger" data-del style="margin-right:auto">Delete session</button><button data-x>Cancel</button><button class="pri" data-ok>Save</button></div>`);
+  $$('[data-src]', m).forEach(b => b.onclick = () => openSource(s.sources[+b.dataset.src]).catch(e => toast(e.message)));
+  $('[data-x]', m).onclick = () => m.remove();
+  $('[data-ok]', m).onclick = () => { s.title = $('#eTitle', m).value.trim() || s.title; s.folderId = $('#eFolder', m).value || null; touch(s); save(); m.remove(); renderHome(); };
+  $('[data-reset]', m).onclick = async () => { if (!await confirmBox('Clear all work and results in this session?', 'Reset')) return;
+    s.questions = s.questions.map(q => Object.assign(newQ(q), { id: q.id, choices: q.choices, correctIndex: q.correctIndex })); s.cur = 0; touch(s); save(); m.remove(); renderHome(); };
+  $('[data-del]', m).onclick = async () => { m.remove(); if (!await confirmBox(`Delete "${s.title}" and all its work?`)) return;
+    W.sessions = W.sessions.filter(x => x.id !== id); W.deleted[id] = Date.now();
+    for (const src of (s.sources || [])) { store.del('blob:' + src.id); if (src.driveId && tokenOk()) driveFetch('https://www.googleapis.com/drive/v3/files/' + src.driveId, { method: 'DELETE' }).catch(() => {}); }
+    save(); renderHome(); };
+}
+
+/* ========== new session ========== */
+function downscaleImage(file, max = 1600) {
+  return new Promise((res, rej) => { const url = URL.createObjectURL(file); const img = new Image();
+    img.onload = () => { const k = Math.min(1, max / Math.max(img.width, img.height)); const c = document.createElement('canvas'); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+      const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(url); res(c.toDataURL('image/jpeg', 0.82)); };
+    img.onerror = () => { URL.revokeObjectURL(url); rej(new Error('Could not read image ' + file.name)); }; img.src = url; });
+}
+async function pdfPageImages(file, maxPages, onPage) {
+  if (!window.pdfjsLib) throw new Error('PDF reader did not load. Check your connection.');
+  pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+  const doc = await pdfjsLib.getDocument({ data: new Uint8Array(await file.arrayBuffer()) }).promise;
+  const out = []; const n = Math.min(doc.numPages, maxPages);
+  for (let i = 1; i <= n; i++) {
+    onPage && onPage(i, n);
+    const p = await doc.getPage(i); const base = p.getViewport({ scale: 1 }); const vp = p.getViewport({ scale: clamp(1500 / Math.max(base.width, base.height), 0.5, 2.5) });
+    const c = document.createElement('canvas'); c.width = Math.round(vp.width); c.height = Math.round(vp.height);
+    const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height);
+    await p.render({ canvasContext: x, viewport: vp }).promise;
+    out.push(c.toDataURL('image/jpeg', 0.78));
+  }
+  return { images: out, total: doc.numPages };
+}
+const extractPrompt = n => `You are given ${n} page image(s) of study material (a worksheet, practice exam, problem set, textbook page, notes or photos).
+Extract every distinct practice question, in order. Respond ONLY with JSON:
+{"title": "short session title", "questions": [{"text": string, "topic": string, "answer": string, "page": number, "needsFigure": boolean}]}
+Rules:
+- text: the full question, including any shared context it needs. Write math in LaTeX between $...$ (inline) or $$...$$ (display), using \\frac for fractions.
+- Split sub-parts such as (a), (b) into separate questions when they can be answered separately, copying the shared context into each.
+- topic: a 2 to 4 word topic name, consistent across questions on the same idea.
+- answer: the final answer only if the material includes an answer key or worked solution, otherwise "".
+- page: the 1-based page image number where the question appears.
+- needsFigure: true if answering needs a diagram, graph, table or picture on that page.
+- If the material has no questions (for example lecture notes), write 8 good practice questions that test it, with answers, page 0.
+- Do not use em dashes.`;
+const genPrompt = (topic, n, diff) => `Write ${n} ${diff} practice questions for a university student on: ${topic}
+Mix question styles (calculation, short explanation, applied problems). Respond ONLY with JSON:
+{"title": "short session title", "questions": [{"text": string, "topic": string, "answer": string}]}
+Math in LaTeX between $...$, using \\frac for fractions. topic is a 2 to 4 word topic name. answer is the final answer only. Do not use em dashes.`;
+function newSessionModal(prefill = {}) {
+  const m = modal(`<h2>New study session</h2>
+  <label>Title (optional)</label><input id="nsTitle" placeholder="e.g. Practice final A" value="${esc(prefill.title || '')}">
+  <label>Class folder</label><select id="nsFolder">${folderOptions(prefill.folderId ?? (curFolder !== 'all' && curFolder !== 'none' ? curFolder : ''))}</select>
+  <div class="tabs"><button data-t="upload" class="on">Upload PDF / photos</button><button data-t="gen">Generate from a topic</button><button data-t="type">Type questions</button></div>
+  <div data-p="upload"><label>PDFs or images. AI pulls out every question (up to 30 pages per file). Without an AI key, each page becomes one question.</label><input type="file" id="nsFiles" multiple accept="application/pdf,image/*"></div>
+  <div data-p="gen" class="hidden"><label>What do you want to practise?</label><textarea id="nsTopic" rows="3" placeholder="e.g. related rates and implicit differentiation">${esc(prefill.topic || '')}</textarea>
+    <div class="row"><div style="flex:1"><label>How many</label><input id="nsCount" type="number" min="1" max="30" value="${prefill.count || 8}"></div><div style="flex:1"><label>Difficulty</label><select id="nsDiff"><option>mixed difficulty</option><option>easy</option><option>medium</option><option>hard</option><option>exam-level</option></select></div></div></div>
+  <div data-p="type" class="hidden"><label>One question per paragraph (blank line between questions). Math with $...$ works.</label><textarea id="nsTyped" rows="8" placeholder="Find $\\frac{dy}{dx}$ if $y = x^2 \\sin x$.&#10;&#10;A ladder 5 m long slides down a wall..."></textarea></div>
+  <p id="nsStatus" class="muted"></p>
+  <div class="foot"><button data-x>Cancel</button><button class="pri" id="nsGo">Create session</button></div>`);
+  let tab = prefill.topic ? 'gen' : 'upload';
+  const setTab = t => { tab = t; $$('.tabs button', m).forEach(b => b.classList.toggle('on', b.dataset.t === t)); $$('[data-p]', m).forEach(p => p.classList.toggle('hidden', p.dataset.p !== t)); };
+  setTab(tab);
+  $$('.tabs button', m).forEach(b => b.onclick = () => setTab(b.dataset.t));
+  $('[data-x]', m).onclick = () => m.remove();
+  $('#nsGo', m).onclick = async () => {
+    const btn = $('#nsGo', m); btn.disabled = true; m.dataset.lock = '1';
+    const status = h => $('#nsStatus', m).innerHTML = h;
+    try {
+      const title = $('#nsTitle', m).value.trim(); const folderId = $('#nsFolder', m).value || null;
+      let questions = [], images = {}, sources = [], aiTitle = '';
+      if (tab === 'type') {
+        questions = $('#nsTyped', m).value.split(/\n\s*\n/).map(x => x.trim()).filter(Boolean).map(t => ({ text: t }));
+      } else if (tab === 'gen') {
+        const topic = $('#nsTopic', m).value.trim(); if (!topic) throw new Error('Type a topic first.');
+        status('<span class="spin"></span>Writing questions...');
+        const r = await gemini([{ text: genPrompt(topic, clamp(+$('#nsCount', m).value || 8, 1, 30), $('#nsDiff', m).value) }], { temperature: 0.8 });
+        questions = r.questions || []; aiTitle = r.title || topic;
+      } else {
+        const files = [...$('#nsFiles', m).files]; if (!files.length) throw new Error('Choose at least one file.');
+        const pages = [];
+        for (const f of files) {
+          const id = uid(); sources.push({ id, name: f.name, mime: f.type || 'application/octet-stream', size: f.size, driveId: null });
+          await store.set('blob:' + id, f);
+          if (f.type === 'application/pdf' || /\.pdf$/i.test(f.name)) {
+            const r = await pdfPageImages(f, 30, (i, n) => status(`<span class="spin"></span>Reading ${esc(f.name)}: page ${i} of ${n}`));
+            r.images.forEach((d, i) => pages.push({ data: d, label: `${f.name} p${i + 1}` }));
+            if (r.total > 30) toast(`${f.name}: only the first 30 of ${r.total} pages were used.`);
+          } else if (/^image\//.test(f.type)) pages.push({ data: await downscaleImage(f), label: f.name });
+        }
+        if (!pages.length) throw new Error('No readable pages found.');
+        pages.forEach((p, i) => p.key = 'p' + (i + 1));
+        if (S.geminiKey) {
+          status('<span class="spin"></span>AI is pulling out the questions...');
+          const parts = [{ text: extractPrompt(pages.length) }];
+          pages.forEach((p, i) => { parts.push({ text: `Page ${i + 1}:` }); parts.push(imgPart(p.data)); });
+          const r = await gemini(parts, { temperature: 0.2 });
+          aiTitle = r.title || files[0].name.replace(/\.[^.]+$/, '');
+          questions = (r.questions || []).map(x => { const pg = Math.round(+x.page || 0); return { ...x, imageRef: x.needsFigure && pg >= 1 && pg <= pages.length ? 'p' + pg : null }; });
+          for (const q of questions) if (q.imageRef) images[q.imageRef] = pages.find(p => p.key === q.imageRef).data;
+        } else {
+          aiTitle = files[0].name.replace(/\.[^.]+$/, '');
+          questions = pages.map((p, i) => ({ text: `Page ${i + 1} (${p.label}). Answer the questions shown in the image.`, imageRef: p.key }));
+          pages.forEach(p => images[p.key] = p.data);
+        }
+      }
+      questions = questions.filter(q => q && String(q.text || '').trim());
+      if (!questions.length) throw new Error('No questions were found.');
+      const s = { id: uid(), folderId, title: title || aiTitle || 'Study session', createdAt: Date.now(), updatedAt: Date.now(), openedAt: Date.now(), images, sources, cur: 0, questions: questions.map(newQ) };
+      W.sessions.push(s); save(); m.remove(); renderHome(); openSession(s.id);
+      toast(`Created ${s.questions.length} question${s.questions.length === 1 ? '' : 's'}`);
+    } catch (e) { status(''); btn.disabled = false; delete m.dataset.lock; toast(e.message, 5000); }
+  };
+}
+
+/* ========== STUDY ========== */
+const cur = { sid: null };
+const curS = () => getSession(cur.sid);
+const curQ = () => { const s = curS(); return s ? s.questions[clamp(s.cur || 0, 0, s.questions.length - 1)] : null; };
+const findQ = (sid, qid) => { const s = getSession(sid); return s ? s.questions.find(q => q.id === qid) : null; };
+function showHome() { $('#study').classList.add('hidden'); $('#home').classList.remove('hidden'); cur.sid = null; closePop(); renderHome(); }
+function openSession(id) {
+  const s = getSession(id); if (!s) return;
+  if (!s.questions.length) s.questions.push(newQ({ text: 'Blank page' }));
+  cur.sid = id; s.openedAt = Date.now();
+  $('#home').classList.add('hidden'); $('#study').classList.remove('hidden');
+  if (window.innerWidth <= 900) setPanel(false);
+  requestAnimationFrame(() => { resizeCanvas(); go(s.cur || 0); });
+}
+function go(i) {
+  const s = curS(); if (!s) return;
+  s.cur = clamp(i, 0, s.questions.length - 1);
+  Ink.undo = []; Ink.redo = []; Ink.sel = null; Ink.cur = null; Ink.action = null; positionSelBar();
+  fitWidth(); renderQuestion(); render(); renderPanel(); save();
+}
+function changed() { const s = curS(), q = curQ(); touch(q); touch(s); save(); render(); }
+function renderQuestion() {
+  const s = curS(), q = curQ(); if (!s || !q) return;
+  const i = s.cur, n = s.questions.length, st = qStats(s);
+  $('#qLbl').textContent = `Question ${i + 1} of ${n}  ·  ${Math.round(100 * st.done / n)}% done`;
+  $('#qMeter').outerHTML = meterHtml(st).replace('class="meter"', 'class="meter" id="qMeter"');
+  $('#tbPrev').disabled = i === 0; $('#tbNext').disabled = i === n - 1;
+  $('#tbMC').classList.toggle('on', !!q.mc);
+  const statusTxt = { new: 'Not tried', correct: 'Correct', partial: 'Partly right', incorrect: 'Incorrect', blank: 'Incorrect' }[q.status] || q.status;
+  const img = q.imageRef && s.images && s.images[q.imageRef] ? `<img src="${s.images[q.imageRef]}" alt="Question figure">` : '';
+  const ch = q.mc && q.choices ? `<div class="choices">${q.choices.map((c, k) => { let cls = ''; if (q.picked === k) cls = 'sel'; if (q.mcChecked) { if (k === q.correctIndex) cls = 'right'; else if (q.picked === k) cls = 'wrong'; } return `<button class="choice ${cls}" data-k="${k}"><b>${'ABCDEF'[k]}</b><span>${mdHtml(c)}</span></button>`; }).join('')}</div>` : '';
+  const qc = $('#qcard');
+  qc.innerHTML = `<div class="qtop"><span class="badge">Q${i + 1}</span>${q.topic ? `<span class="badge new">${esc(q.topic)}</span>` : ''}<span class="badge ${q.status}">${statusTxt}${q.attempts ? ' · ' + q.attempts + ' tr' + (q.attempts === 1 ? 'y' : 'ies') : ''}</span>
+    <span class="sp"></span><button id="qEdit">Edit</button><button id="qMin">${qc.classList.contains('min') ? 'Show question' : 'Hide'}</button></div>
+    <div class="qbody"><div>${mdHtml(q.text)}</div>${img}${ch}</div>`;
+  typeset(qc);
+  $('#qMin').onclick = () => { qc.classList.toggle('min'); renderQuestion(); };
+  $('#qEdit').onclick = editQuestion;
+  $$('.choice', qc).forEach(b => b.onclick = () => { if (q.mcChecked) return; q.picked = +b.dataset.k; changed(); renderQuestion(); });
+}
+function editQuestion() {
+  const s = curS(), q = curQ();
+  const m = modal(`<h2>Edit question</h2><label>Question text ($...$ for math)</label><textarea id="eqT" rows="6">${esc(q.text)}</textarea><label>Topic</label><input id="eqTopic" value="${esc(q.topic)}"><label>Answer key (optional, helps grading)</label><input id="eqA" value="${esc(q.answer)}">
+  <div class="foot"><button class="danger" data-del style="margin-right:auto">Delete question</button><button data-add>Add question after</button><button data-x>Cancel</button><button class="pri" data-ok>Save</button></div>`);
+  $('[data-x]', m).onclick = () => m.remove();
+  $('[data-ok]', m).onclick = () => { q.text = $('#eqT', m).value.trim() || q.text; q.topic = $('#eqTopic', m).value.trim(); q.answer = $('#eqA', m).value.trim(); q.choices = null; q.mc = false; changed(); m.remove(); renderQuestion(); };
+  $('[data-add]', m).onclick = () => { s.questions.splice(s.cur + 1, 0, newQ({ text: 'New question', topic: q.topic })); changed(); m.remove(); go(s.cur + 1); editQuestion(); };
+  $('[data-del]', m).onclick = async () => { m.remove(); if (s.questions.length === 1) return toast('A session needs at least one question.'); if (!await confirmBox('Delete this question and its work?')) return; s.questions.splice(s.cur, 1); changed(); go(Math.min(s.cur, s.questions.length - 1)); };
+}
+
+/* ========== AI panel ========== */
+function setPanel(open) { $('#panel').classList.toggle('closed', !open); $('#tbPanel').classList.toggle('on', open); requestAnimationFrame(resizeCanvas); }
+const openPanel = () => setPanel(true);
+function msgHtml(m) {
+  const vt = m.verdict ? `<div class="vt ${m.verdict}">${{ correct: 'Correct', partial: 'Partly right', incorrect: 'Not quite', blank: 'Nothing to grade yet' }[m.verdict] || ''}${m.score != null ? ' · ' + m.score + '%' : ''}</div>` : '';
+  return `<div class="msg ${m.role === 'user' ? 'user' : ''} ${m.err ? 'err' : ''}">${vt}${mdHtml(m.text || '')}${m.svg ? `<div class="svgbox">${m.svg}</div>` : ''}</div>`;
+}
+function renderPanel() {
+  const q = curQ(); const box = $('#msgs'); if (!q) return;
+  box.innerHTML = (q.chat || []).length ? q.chat.map(msgHtml).join('') : `<div class="muted" style="padding:6px">Write your work on the page, then press <b>Check answer</b>. Wrong steps get underlined in red, right ones in green. Stuck? Press <b>Hint</b> or ask a question below. The tutor can draw diagrams here and point at your work.</div>`;
+  typeset(box); box.scrollTop = box.scrollHeight;
+}
+function addMsg(q, m) { m.t = Date.now(); (q.chat = q.chat || []).push(m); if (q.chat.length > 60) q.chat.splice(0, q.chat.length - 60); if (q === curQ()) renderPanel(); }
+function addPending(txt) { const d = document.createElement('div'); d.className = 'msg'; d.innerHTML = `<span class="spin"></span>${esc(txt)}`; $('#msgs').appendChild(d); $('#msgs').scrollTop = 1e9; return d; }
+function qParts(q, s) { const p = q.imageRef && s.images && imgPart(s.images[q.imageRef]); return p ? [{ text: 'Question figure / source page:' }, p] : []; }
+function exportWork(q) {
+  let last = q.pages.length - 1; while (last > 0 && !q.pages[last].strokes.length) last--;
+  const cnt = last + 1, sc = 0.8;
+  const c = document.createElement('canvas'); c.width = PAGE_W * sc; c.height = Math.round(PAGE_H * sc * cnt);
+  const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.scale(sc, sc);
+  for (let i = 0; i < cnt; i++) { x.save(); x.translate(0, i * PAGE_H); if (i) { x.strokeStyle = '#bbb'; x.lineWidth = 2; x.beginPath(); x.moveTo(0, 0); x.lineTo(PAGE_W, 0); x.stroke(); } q.pages[i].strokes.forEach(st => drawStroke(x, st)); x.restore(); }
+  return { data: c.toDataURL('image/jpeg', 0.85).split(',')[1], pages: cnt, empty: q.pages.every(p => !p.strokes.length) };
+}
+function boxToMark(b, pages, type, note) {
+  if (!Array.isArray(b) || b.length < 4) return null;
+  const [y0, x0, y1, x1] = b.map(Number); if ([y0, x0, y1, x1].some(v => !isFinite(v))) return null;
+  const H = pages * PAGE_H; const X0 = x0 / 1000 * PAGE_W, X1 = x1 / 1000 * PAGE_W, Y0 = y0 / 1000 * H, Y1 = y1 / 1000 * H;
+  const page = clamp(Math.floor(((Y0 + Y1) / 2) / PAGE_H), 0, pages - 1);
+  return { page, x0: Math.min(X0, X1), x1: Math.max(X0, X1), y0: Math.min(Y0, Y1) - page * PAGE_H, y1: Math.max(Y0, Y1) - page * PAGE_H, type, note: String(note || '').slice(0, 60) };
+}
+function gradePrompt(q) {
+  return `You are a careful, encouraging tutor grading a university student's handwritten work.
+Question: ${q.text}
+${q.answer ? 'Answer key: ' + q.answer + '\n' : ''}The images are: the question figure (only if there is one), then the student's handwritten work with all pages stacked top to bottom (the last image).
+Judge both the method and the final answer. Respond ONLY with JSON:
+{"verdict": "correct" | "partial" | "incorrect" | "blank", "score": integer 0-100, "feedback": string, "marks": [{"box_2d": [ymin, xmin, ymax, xmax], "type": "wrong" | "right", "note": string}]}
+- feedback: 2 to 5 sentences to the student. Point to the first mistake and how to fix it without giving away the whole solution. If correct, confirm briefly and mention any faster method. Math in LaTeX between $...$ using \\frac for fractions. Do not use em dashes.
+- marks: box_2d are integers from 0 to 1000 relative to the student work image. Put a tight "wrong" box around each specific incorrect step, number or term the student wrote, and up to 3 "right" boxes around correct key steps. Notes under 6 words. Never mark empty space.`;
+}
+function aiPrompt(kind, q, hist, userText, empty) {
+  const base = `You are a patient, precise tutor helping a university student practise. Be concise.
+Question: ${q.text}
+${q.answer ? 'Answer key (only reveal if the student asks for the full solution): ' + q.answer + '\n' : ''}${hist ? 'Conversation so far:\n' + hist + '\n' : ''}`;
+  const fmt = `Respond ONLY with JSON: {"text": string, "svg": string, "annotations": [{"box_2d": [ymin, xmin, ymax, xmax], "note": string}]}
+- text: your reply. Inline math in $...$ and display math in $$...$$, using \\frac for fractions. Do not use em dashes.
+- svg: if a picture would genuinely help (labelled diagram, triangle, graph, number line, free body diagram, molecule sketch), a complete standalone <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300"> with a white background rect, clear stroke-based shapes and readable text labels (font-size 14 or more), no scripts and no external images. Otherwise "".
+- annotations: ${empty ? '[] because the student has not written anything yet.' : 'places on the student work image (the last image) that your reply refers to, box_2d as integers 0-1000 relative to that image, notes under 6 words. [] if none.'}`;
+  if (kind === 'hint') return base + 'Give ONE short hint for the next step only. Do not give the final answer.\n' + fmt;
+  if (kind === 'solution') return base + 'Write a complete worked solution with numbered steps and the final answer clearly stated.\n' + fmt;
+  return base + 'The student says: ' + userText + '\nReply helpfully. Guide rather than give away the final answer unless they clearly ask for it.\n' + fmt;
+}
+async function checkAnswer() {
+  const s = curS(), q = curQ(); if (!q) return;
+  if (q.mc) {
+    if (q.mcChecked) { q.mcChecked = false; q.picked = null; changed(); renderQuestion(); return; }
+    if (q.picked == null) return toast('Pick an option first');
+    const ok = q.picked === q.correctIndex; q.mcChecked = true; record(q, ok ? 'correct' : 'incorrect', ok ? 100 : 0);
+    addMsg(q, { role: 'ai', verdict: q.status, text: ok ? 'Nice, that is right.' : `Not quite. The right option is ${'ABCDEF'[q.correctIndex]}. Press Check answer again to retry, or ask why.` });
+    changed(); renderQuestion(); return;
+  }
+  const w = exportWork(q); if (w.empty) return toast('Write your work on the page first');
+  const sid = s.id, qid = q.id; openPanel();
+  const btn = $('#tbCheck'); btn.disabled = true; btn.innerHTML = '<span class="spin"></span>Checking';
+  const pend = addPending('Checking your work...');
+  try {
+    const r = await gemini([{ text: gradePrompt(q) }, ...qParts(q, s), { text: 'Student work:' }, { inline_data: { mime_type: 'image/jpeg', data: w.data } }], { temperature: 0.1 });
+    const q2 = findQ(sid, qid) || q;
+    const verdict = ['correct', 'partial', 'incorrect', 'blank'].includes(r.verdict) ? r.verdict : 'incorrect';
+    q2.marks = (Array.isArray(r.marks) ? r.marks : []).map(mk => boxToMark(mk.box_2d, w.pages, mk.type === 'right' ? 'right' : 'wrong', mk.note)).filter(Boolean);
+    const score = clamp(Math.round(+r.score || (verdict === 'correct' ? 100 : 0)), 0, 100);
+    record(q2, verdict, score); q2.feedback = r.feedback || '';
+    pend.remove(); addMsg(q2, { role: 'ai', verdict, score, text: r.feedback || '' });
+    if (cur.sid === sid) { changed(); renderQuestion(); }
+  } catch (e) { pend.remove(); addMsg(findQ(sid, qid) || q, { role: 'ai', text: 'Could not check: ' + e.message, err: true }); save(); }
+  finally { btn.disabled = false; btn.textContent = 'Check answer'; }
+}
+function record(q, status, score) { q.status = status; q.score = score; q.attempts = (q.attempts || 0) + 1; (q.history = q.history || []).push({ t: Date.now(), status, score }); }
+async function askAI(kind, userText) {
+  const s = curS(), q = curQ(); if (!q) return;
+  const sid = s.id, qid = q.id; openPanel();
+  if (userText) addMsg(q, { role: 'user', text: userText });
+  const w = exportWork(q);
+  const pend = addPending(kind === 'hint' ? 'Thinking of a hint...' : kind === 'solution' ? 'Writing a worked solution...' : 'Thinking...');
+  try {
+    const hist = (q.chat || []).slice(-9, userText ? -1 : undefined).filter(m => !m.err).map(m => (m.role === 'user' ? 'Student: ' : 'Tutor: ') + (m.text || '')).join('\n');
+    const parts = [{ text: aiPrompt(kind, q, hist, userText, w.empty) }, ...qParts(q, s)];
+    if (!w.empty) parts.push({ text: 'Student work so far:' }, { inline_data: { mime_type: 'image/jpeg', data: w.data } });
+    const r = await gemini(parts, { temperature: 0.4 });
+    const q2 = findQ(sid, qid) || q;
+    if (kind === 'hint') q2.hints = (q2.hints || 0) + 1;
+    const anns = w.empty ? [] : (Array.isArray(r.annotations) ? r.annotations : []).map(a => boxToMark(a.box_2d, w.pages, 'hint', a.note)).filter(Boolean);
+    if (anns.length) q2.marks = (q2.marks || []).filter(mk => mk.type !== 'hint').concat(anns);
+    pend.remove(); addMsg(q2, { role: 'ai', text: String(r.text || ''), svg: cleanSvg(r.svg) });
+    if (cur.sid === sid) changed(); else save();
+  } catch (e) { pend.remove(); addMsg(findQ(sid, qid) || q, { role: 'ai', text: 'AI error: ' + e.message, err: true }); save(); }
+}
+async function toggleMC() {
+  const s = curS(), q = curQ(); if (!q) return;
+  if (q.mc) { q.mc = false; changed(); renderQuestion(); return; }
+  if (!q.choices) {
+    const b = $('#tbMC'); b.disabled = true; b.innerHTML = '<span class="spin"></span>Making options';
+    try {
+      const r = await gemini([{ text: `Write 4 multiple-choice options for this question. Exactly one is correct. Make the wrong options plausible common mistakes. Vary the option lengths, and do NOT make the correct option the longest or most detailed one.
+Question: ${q.text}
+${q.answer ? 'Correct answer: ' + q.answer + '\n' : ''}Respond ONLY with JSON: {"choices": [string, string, string, string], "correctIndex": integer}. Math in $...$ with \\frac for fractions.` }, ...qParts(q, s)], { temperature: 0.5 });
+      let ch = (r.choices || []).map(String).slice(0, 6); const ci = Math.round(+r.correctIndex);
+      if (ch.length < 2 || !(ci >= 0 && ci < ch.length)) throw new Error('The AI gave unusable options. Try again.');
+      const right = ch[ci]; ch = shuffle(ch);
+      const q2 = findQ(s.id, q.id) || q; q2.choices = ch; q2.correctIndex = ch.indexOf(right);
+    } catch (e) { toast(e.message); return; }
+    finally { b.disabled = false; b.textContent = 'Multi-choice'; }
+  }
+  q.mc = true; q.picked = null; q.mcChecked = false; changed(); renderQuestion();
+}
+
+/* ========== INK ENGINE ========== */
+const Ink = { view: { s: 1, x: 20, y: 16 }, tool: 'pen', undo: [], redo: [], cur: null, action: null, sel: null, pointers: new Map(), g: null, dpr: 1, cw: 0, ch: 0, pid: null, lastTap: 0 };
+let cvs, ctx, live, lctx, wrap;
+const pageTop = i => i * (PAGE_H + GAP);
+function initCanvas() {
+  wrap = $('#cwrap'); cvs = $('#ink'); live = $('#live'); ctx = cvs.getContext('2d'); lctx = live.getContext('2d');
+  new ResizeObserver(() => resizeCanvas()).observe(wrap);
+  live.addEventListener('pointerdown', onDown); live.addEventListener('pointermove', onMove);
+  live.addEventListener('pointerup', onUp); live.addEventListener('pointercancel', onUp);
+  live.addEventListener('wheel', onWheel, { passive: false });
+  live.addEventListener('contextmenu', e => e.preventDefault());
+  live.addEventListener('touchstart', e => e.preventDefault(), { passive: false });
+  document.addEventListener('gesturestart', e => e.preventDefault());
+  document.addEventListener('dblclick', e => { if (e.target === live) e.preventDefault(); });
+}
+function resizeCanvas() {
+  if (!wrap) return; const r = wrap.getBoundingClientRect(); if (r.width < 10 || r.height < 10) return;
+  const d = window.devicePixelRatio || 1; Ink.dpr = d;
+  const changedW = Math.abs(r.width - Ink.cw) > 1;
+  for (const c of [cvs, live]) { c.width = Math.round(r.width * d); c.height = Math.round(r.height * d); }
+  const oldW = Ink.cw; Ink.cw = r.width; Ink.ch = r.height;
+  if (changedW && oldW > 10) { Ink.view.x += (r.width - oldW) / 2; }
+  render(); positionSelBar();
+}
+function fitWidth() { if (Ink.cw < 10) return; const s = clamp((Ink.cw - 28) / PAGE_W, 0.25, 2); Ink.view = { s, x: (Ink.cw - PAGE_W * s) / 2, y: 14 }; render(); updZoom(); positionSelBar(); }
+function updZoom() { $('#zoomLbl').textContent = Math.round(Ink.view.s * 100) + '%'; }
+function toWorld(px, py) { const v = Ink.view; return [(px - v.x) / v.s, (py - v.y) / v.s]; }
+function pageAt(wy, n) { return clamp(Math.floor((wy + GAP / 2) / (PAGE_H + GAP)), 0, n - 1); }
+function strokeW(st, p) { return st.pr ? st.size * (0.35 + 0.95 * (p[2] ?? 0.5)) : st.size; }
+function drawStroke(c, st, off) {
+  const P = st.pts; if (!P || !P.length) return;
+  c.save(); if (off) c.translate(off[0], off[1]);
+  c.lineCap = 'round'; c.lineJoin = 'round'; c.strokeStyle = c.fillStyle = st.color;
+  if (st.tool === 'hl') { c.globalAlpha = 0.38; c.lineCap = 'butt'; }
+  if (P.length === 1) { c.beginPath(); c.arc(P[0][0], P[0][1], strokeW(st, P[0]) / 2, 0, Math.PI * 2); c.fill(); c.restore(); return; }
+  if (P.length === 2 || !st.pr) {
+    c.lineWidth = st.size; c.beginPath(); c.moveTo(P[0][0], P[0][1]);
+    for (let i = 1; i < P.length - 1; i++) { c.quadraticCurveTo(P[i][0], P[i][1], (P[i][0] + P[i + 1][0]) / 2, (P[i][1] + P[i + 1][1]) / 2); }
+    const L = P[P.length - 1]; c.lineTo(L[0], L[1]); c.stroke();
+  } else {
+    let px = P[0][0], py = P[0][1];
+    for (let i = 1; i < P.length - 1; i++) { const mx = (P[i][0] + P[i + 1][0]) / 2, my = (P[i][1] + P[i + 1][1]) / 2; c.lineWidth = strokeW(st, P[i]); c.beginPath(); c.moveTo(px, py); c.quadraticCurveTo(P[i][0], P[i][1], mx, my); c.stroke(); px = mx; py = my; }
+    const L = P[P.length - 1]; c.lineWidth = strokeW(st, L); c.beginPath(); c.moveTo(px, py); c.lineTo(L[0], L[1]); c.stroke();
+  }
+  c.restore();
+}
+function drawMarks(c, q, i) {
+  for (const m of q.marks || []) {
+    if (m.page !== i) continue;
+    const col = m.type === 'wrong' ? '#dc2626' : m.type === 'right' ? '#16a34a' : '#2563eb';
+    c.save(); c.strokeStyle = c.fillStyle = col; c.lineCap = 'round';
+    if (m.type === 'hint') { c.setLineDash([12, 8]); c.lineWidth = 3; c.strokeRect(m.x0 - 8, m.y0 - 8, m.x1 - m.x0 + 16, m.y1 - m.y0 + 16); c.setLineDash([]); }
+    else { c.lineWidth = 5; c.beginPath(); c.moveTo(m.x0, m.y1 + 8); c.lineTo(m.x1, m.y1 + 8); c.stroke(); }
+    if (m.note) { c.font = '600 22px -apple-system,Segoe UI,sans-serif'; const tw = c.measureText(m.note).width; const lx = clamp(m.x0, 4, PAGE_W - tw - 12); const ly = Math.min(m.y1 + 38, PAGE_H - 10);
+      c.globalAlpha = 0.92; c.fillStyle = '#fff'; c.fillRect(lx - 5, ly - 22, tw + 10, 30); c.globalAlpha = 1; c.fillStyle = col; c.fillText(m.note, lx, ly); }
+    c.restore();
+  }
+}
+function render() {
+  if (!ctx) return; const q = curQ(); const d = Ink.dpr, v = Ink.view;
+  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, cvs.width, cvs.height); if (!q) return;
+  ctx.setTransform(d * v.s, 0, 0, d * v.s, d * v.x, d * v.y);
+  const vTop = -v.y / v.s, vBot = (Ink.ch - v.y) / v.s;
+  q.pages.forEach((pg, i) => {
+    const t = pageTop(i); if (t > vBot || t + PAGE_H < vTop) return;
+    ctx.save(); ctx.translate(0, t);
+    ctx.shadowColor = 'rgba(0,0,0,.14)'; ctx.shadowBlur = 10; ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, PAGE_W, PAGE_H); ctx.shadowColor = 'transparent'; ctx.shadowBlur = 0;
+    ctx.strokeStyle = '#edf0f5'; ctx.lineWidth = 1.2; ctx.beginPath(); for (let y = 60; y < PAGE_H; y += 50) { ctx.moveTo(0, y); ctx.lineTo(PAGE_W, y); } ctx.stroke();
+    ctx.fillStyle = '#a3abb9'; ctx.font = '18px -apple-system,sans-serif'; ctx.fillText(`Page ${i + 1} of ${q.pages.length}`, PAGE_W - 130, PAGE_H - 16);
+    const sel = Ink.sel && Ink.sel.page === i ? Ink.sel : null;
+    pg.strokes.forEach((st, j) => drawStroke(ctx, st, sel && sel.idxs.has(j) ? [sel.dx, sel.dy] : null));
+    drawMarks(ctx, q, i);
+    if (sel) { const b = selBox(); if (b) { ctx.save(); ctx.strokeStyle = '#2563eb'; ctx.lineWidth = 2 / v.s; ctx.setLineDash([8 / v.s, 6 / v.s]); ctx.strokeRect(b[0] - 8, b[1] - 8, b[2] - b[0] + 16, b[3] - b[1] + 16); ctx.restore(); } }
+    ctx.restore();
+  });
+}
+function clearLive() { lctx.setTransform(1, 0, 0, 1, 0, 0); lctx.clearRect(0, 0, live.width, live.height); }
+function drawLive() {
+  clearLive(); const v = Ink.view, d = Ink.dpr; lctx.setTransform(d * v.s, 0, 0, d * v.s, d * v.x, d * v.y);
+  if (Ink.cur) { lctx.save(); lctx.translate(0, pageTop(Ink.cur.page)); drawStroke(lctx, Ink.cur); lctx.restore(); }
+  const a = Ink.action;
+  if (a && a.type === 'lasso') { lctx.save(); lctx.translate(0, pageTop(a.page)); lctx.setLineDash([8 / v.s, 6 / v.s]); lctx.strokeStyle = '#2563eb'; lctx.lineWidth = 2 / v.s; lctx.fillStyle = 'rgba(37,99,235,.06)'; lctx.beginPath(); a.pts.forEach((p, i) => i ? lctx.lineTo(p[0], p[1]) : lctx.moveTo(p[0], p[1])); lctx.closePath(); lctx.fill(); lctx.stroke(); lctx.restore(); }
+}
+function eraserCursor(x, y) { clearLive(); const d = Ink.dpr; lctx.setTransform(d, 0, 0, d, 0, 0); lctx.strokeStyle = '#475569'; lctx.lineWidth = 1.5; lctx.beginPath(); lctx.arc(x, y, 14, 0, Math.PI * 2); lctx.stroke(); }
+function pos(e) { const r = live.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; }
+const prs = e => e.pointerType === 'pen' ? Math.round(clamp(e.pressure || 0.5, 0.05, 1) * 100) / 100 : 0.5;
+const touchPts = () => [...Ink.pointers.values()].filter(p => p.type === 'touch');
+function onDown(e) {
+  e.preventDefault(); const q = curQ(); if (!q) return;
+  closePop();
+  try { live.setPointerCapture(e.pointerId); } catch {}
+  const [x, y] = pos(e);
+  Ink.pointers.set(e.pointerId, { x, y, type: e.pointerType });
+  if (e.pointerType === 'pen' && !S.penOnly) { S.penOnly = true; saveSettings(); toast('Apple Pencil detected: fingers now pan, zoom and use gestures.'); }
+  if (e.pointerType === 'touch' && (S.penOnly || touchPts().length > 1)) {
+    if (Ink.action && Ink.cur && Ink.cur.byTouch) { Ink.action = null; Ink.cur = null; Ink.pid = null; clearTimeout(Ink.holdT); clearLive(); }
+    startGesture(false); return;
+  }
+  if (e.pointerType === 'mouse' && (e.button === 1 || e.button === 2 || Ink.space)) { startGesture(true); return; }
+  if (Ink.action) return;
+  beginAction(e, x, y);
+}
+function gPts() { return [...Ink.pointers.values()].filter(p => Ink.g && Ink.g.mouse ? p.type === 'mouse' : p.type === 'touch'); }
+function gRef(pts) { const n = pts.length; const cx = pts.reduce((a, p) => a + p.x, 0) / n, cy = pts.reduce((a, p) => a + p.y, 0) / n; const d = n > 1 ? Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y) : 0; return { cx, cy, d, n }; }
+function startGesture(mouse) { if (!Ink.g) Ink.g = { t: Date.now(), max: 0, moved: 0, mouse }; const pts = gPts(); Ink.g.max = Math.max(Ink.g.max, pts.length); Ink.g.ref = gRef(pts); }
+function moveGesture() {
+  const pts = gPts(); if (!pts.length) return; const r = gRef(pts), o = Ink.g.ref;
+  if (!o || o.n !== r.n) { Ink.g.ref = r; return; }
+  const v = Ink.view; const ns = r.n > 1 && o.d > 0 && r.d > 0 ? clamp(v.s * r.d / o.d, 0.25, 4) : v.s;
+  const wx = (o.cx - v.x) / v.s, wy = (o.cy - v.y) / v.s;
+  v.s = ns; v.x = r.cx - wx * ns; v.y = r.cy - wy * ns;
+  Ink.g.moved += Math.hypot(r.cx - o.cx, r.cy - o.cy) + Math.abs(r.d - o.d);
+  Ink.g.ref = r; render(); updZoom(); positionSelBar();
+}
+function endGesturePointer() {
+  const pts = gPts();
+  if (pts.length) { Ink.g.ref = gRef(pts); return; }
+  const g = Ink.g; Ink.g = null;
+  if (g.mouse) return;
+  const quick = Date.now() - g.t < 320 && g.moved < 14;
+  if (!quick) return;
+  if (g.max === 2) undo();
+  else if (g.max === 3) redo();
+  else if (g.max === 1 && S.penOnly) {
+    const now = Date.now();
+    if (now - Ink.lastTap < 380) { setTool(Ink.tool === 'eraser' ? (Ink.prevTool || 'pen') : 'eraser'); toast(Ink.tool === 'eraser' ? 'Eraser' : 'Pen', 900); Ink.lastTap = 0; }
+    else Ink.lastTap = now;
+  }
+}
+function beginAction(e, x, y) {
+  const q = curQ(); const [wx, wy] = toWorld(x, y); const pi = pageAt(wy, q.pages.length); const lx = wx, ly = wy - pageTop(pi);
+  Ink.pid = e.pointerId;
+  if (Ink.sel) {
+    const b = selBox();
+    if (b && pi === Ink.sel.page && lx >= b[0] - 14 && lx <= b[2] + 14 && ly >= b[1] - 14 && ly <= b[3] + 14) { pushUndo(); Ink.action = { type: 'move', lx, ly }; return; }
+    clearSel();
+  }
+  const tool = Ink.tool;
+  if (tool === 'eraser') { pushUndo(); Ink.action = { type: 'erase', page: pi, changed: false }; eraseAt(pi, lx, ly); eraserCursor(x, y); return; }
+  if (tool === 'lasso') { Ink.action = { type: 'lasso', page: pi, pts: [[lx, ly]] }; return; }
+  const hl = tool === 'hl';
+  Ink.cur = { tool: hl ? 'hl' : 'pen', color: hl ? S.hlColor : S.color, size: hl ? Math.max(16, S.size * 6) : S.size, pr: !hl && e.pointerType === 'pen', pts: [[r1(lx), r1(ly), prs(e)]], byTouch: e.pointerType === 'touch', page: pi };
+  Ink.sm = [lx, ly]; Ink.action = { type: 'draw' }; armHold(x, y); drawLive();
+}
+function armHold(x, y) {
+  clearTimeout(Ink.holdT); Ink.holdX = x; Ink.holdY = y;
+  if (!S.holdLine) return;
+  Ink.holdT = setTimeout(() => {
+    const c = Ink.cur; if (!c || c.straight || c.pts.length < 4) return;
+    const a = c.pts[0], b = c.pts[c.pts.length - 1]; if (Math.hypot(b[0] - a[0], b[1] - a[1]) < 40) return;
+    c.pts = [a, [b[0], b[1], a[2]]]; c.straight = true; c.pr = false; drawLive();
+  }, 650);
+}
+function onMove(e) {
+  const p = Ink.pointers.get(e.pointerId); const [x, y] = pos(e);
+  if (!p) { if (Ink.tool === 'eraser' && e.pointerType === 'mouse' && !Ink.action) eraserCursor(x, y); return; }
+  p.x = x; p.y = y;
+  if (Ink.g && (p.type === 'touch' || Ink.g.mouse)) { moveGesture(); return; }
+  if (e.pointerId !== Ink.pid || !Ink.action) return;
+  e.preventDefault();
+  const list = (e.getCoalescedEvents && e.getCoalescedEvents().length) ? e.getCoalescedEvents() : [e];
+  const a = Ink.action;
+  for (const ev of list) {
+    const [cx, cy] = pos(ev); const [wx, wy] = toWorld(cx, cy);
+    if (a.type === 'draw') {
+      const c = Ink.cur; const ly = wy - pageTop(c.page);
+      if (c.straight) { c.pts[1] = [r1(wx), r1(ly), c.pts[0][2]]; continue; }
+      const k = clamp(S.stab, 0, 0.95) * 0.88;
+      Ink.sm = [Ink.sm[0] + (wx - Ink.sm[0]) * (1 - k), Ink.sm[1] + (ly - Ink.sm[1]) * (1 - k)];
+      const L = c.pts[c.pts.length - 1];
+      if (Math.hypot(Ink.sm[0] - L[0], Ink.sm[1] - L[1]) * Ink.view.s < 0.9) continue;
+      c.pts.push([r1(Ink.sm[0]), r1(Ink.sm[1]), prs(ev)]);
+    } else if (a.type === 'erase') eraseAt(a.page, wx, wy - pageTop(a.page));
+    else if (a.type === 'lasso') a.pts.push([wx, wy - pageTop(a.page)]);
+    else if (a.type === 'move') { Ink.sel.dx = wx - a.lx; Ink.sel.dy = (wy - pageTop(Ink.sel.page)) - a.ly; }
+  }
+  if (a.type === 'draw') { if (Math.hypot(x - Ink.holdX, y - Ink.holdY) > 5) armHold(x, y); drawLive(); }
+  else if (a.type === 'lasso') drawLive();
+  else if (a.type === 'move') { render(); positionSelBar(); }
+  else if (a.type === 'erase') eraserCursor(x, y);
+}
+function onUp(e) {
+  const p = Ink.pointers.get(e.pointerId); Ink.pointers.delete(e.pointerId); if (!p) return;
+  if (Ink.g && (p.type === 'touch' || Ink.g.mouse)) { endGesturePointer(); return; }
+  if (e.pointerId !== Ink.pid) return;
+  Ink.pid = null; clearTimeout(Ink.holdT);
+  const a = Ink.action; Ink.action = null; const q = curQ(); if (!a || !q) return;
+  if (a.type === 'draw') {
+    const c = Ink.cur; Ink.cur = null; clearLive();
+    if (e.type === 'pointercancel' && c.byTouch) return;
+    if (!c.straight) { const [wx, wy] = toWorld(...pos(e)); const ly = wy - pageTop(c.page); const L = c.pts[c.pts.length - 1]; if (Math.hypot(wx - L[0], ly - L[1]) > 0.6) c.pts.push([r1(wx), r1(ly), L[2]]); }
+    const strokes = q.pages[c.page].strokes;
+    if (c.tool === 'pen' && !c.straight && S.scribble) { const hits = scribbleHits(strokes, c); if (hits) { pushUndo(); q.pages[c.page].strokes = strokes.filter((_, i) => !hits.has(i)); changed(); return; } }
+    pushUndo(); strokes.push({ tool: c.tool, color: c.color, size: c.size, pr: c.pr, pts: c.pts }); changed();
+  } else if (a.type === 'erase') { if (a.changed) changed(); else Ink.undo.pop(); clearLive(); }
+  else if (a.type === 'lasso') { clearLive(); selectLasso(a); }
+  else if (a.type === 'move') { if (Ink.sel && (Ink.sel.dx || Ink.sel.dy)) { applyMove(); changed(); } else Ink.undo.pop(); }
+}
+function onWheel(e) {
+  e.preventDefault(); const [x, y] = pos(e);
+  if (e.ctrlKey || e.metaKey) zoomAt(x, y, Ink.view.s * Math.exp(-e.deltaY * 0.01));
+  else { Ink.view.x -= e.deltaX; Ink.view.y -= e.deltaY; render(); positionSelBar(); }
+}
+function zoomAt(x, y, ns) { const v = Ink.view; ns = clamp(ns, 0.25, 4); const wx = (x - v.x) / v.s, wy = (y - v.y) / v.s; v.s = ns; v.x = x - wx * ns; v.y = y - wy * ns; render(); updZoom(); positionSelBar(); }
+function distSeg(px, py, a, b) { const dx = b[0] - a[0], dy = b[1] - a[1]; const l = dx * dx + dy * dy; const t = l ? clamp(((px - a[0]) * dx + (py - a[1]) * dy) / l, 0, 1) : 0; return Math.hypot(px - (a[0] + t * dx), py - (a[1] + t * dy)); }
+function hitStroke(st, x, y, r) { const P = st.pts; if (P.length === 1) return Math.hypot(P[0][0] - x, P[0][1] - y) <= r; for (let i = 1; i < P.length; i++) if (distSeg(x, y, P[i - 1], P[i]) <= r) return true; return false; }
+function eraseAt(pi, x, y) {
+  const q = curQ(); const r = 14 / Ink.view.s; const arr = q.pages[pi].strokes;
+  const keep = arr.filter(st => !hitStroke(st, x, y, r + st.size / 2));
+  if (keep.length !== arr.length) { q.pages[pi].strokes = keep; Ink.action.changed = true; render(); }
+}
+function bbox(P) { let b = [1e9, 1e9, -1e9, -1e9]; for (const p of P) { b[0] = Math.min(b[0], p[0]); b[1] = Math.min(b[1], p[1]); b[2] = Math.max(b[2], p[0]); b[3] = Math.max(b[3], p[1]); } return b; }
+function scribbleHits(strokes, c) {
+  const P = c.pts; if (P.length < 10 || !strokes.length) return null;
+  let rev = 0, dir = 0, run = 0, len = 0;
+  for (let i = 1; i < P.length; i++) {
+    len += Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]);
+    const dx = P[i][0] - P[i - 1][0]; if (Math.abs(dx) < 0.2) continue; const s = Math.sign(dx);
+    if (s === dir) run += Math.abs(dx); else { if (dir && run > 10) rev++; dir = s; run = Math.abs(dx); }
+  }
+  const b = bbox(P); const w = b[2] - b[0], h = b[3] - b[1];
+  if (rev < 4 || len < 2.6 * Math.max(w, h) || w < 20) return null;
+  const pad = 6, hits = new Set();
+  strokes.forEach((st, i) => { let inn = 0; for (const p of st.pts) if (p[0] >= b[0] - pad && p[0] <= b[2] + pad && p[1] >= b[1] - pad && p[1] <= b[3] + pad) inn++; if (inn / st.pts.length >= 0.5) hits.add(i); });
+  return hits.size ? hits : null;
+}
+function inPoly(x, y, P) { let c = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) { if (((P[i][1] > y) !== (P[j][1] > y)) && (x < (P[j][0] - P[i][0]) * (y - P[i][1]) / (P[j][1] - P[i][1]) + P[i][0])) c = !c; } return c; }
+function selectLasso(a) {
+  if (a.pts.length < 5) return; const q = curQ(); const idxs = new Set();
+  q.pages[a.page].strokes.forEach((st, i) => { let n = 0; for (const p of st.pts) if (inPoly(p[0], p[1], a.pts)) n++; if (n >= st.pts.length * 0.6) idxs.add(i); });
+  if (!idxs.size) return toast('Nothing selected', 1200);
+  Ink.sel = { page: a.page, idxs, dx: 0, dy: 0 }; render(); positionSelBar();
+}
+function selBox() { const s = Ink.sel, q = curQ(); if (!s || !q) return null; const pts = []; for (const i of s.idxs) { const st = q.pages[s.page].strokes[i]; if (st) pts.push(...st.pts); } if (!pts.length) return null; const b = bbox(pts); return [b[0] + s.dx, b[1] + s.dy, b[2] + s.dx, b[3] + s.dy]; }
+function applyMove() { const s = Ink.sel, q = curQ(); for (const i of s.idxs) { const st = q.pages[s.page].strokes[i]; st.pts = st.pts.map(p => [r1(p[0] + s.dx), r1(p[1] + s.dy), p[2]]); } s.dx = s.dy = 0; }
+function clearSel() { Ink.sel = null; positionSelBar(); render(); }
+function positionSelBar() {
+  const bar = $('#selbar'); const b = Ink.sel && selBox();
+  if (!b) { bar.classList.add('hidden'); return; }
+  const v = Ink.view; const top = v.y + (pageTop(Ink.sel.page) + b[1] - 8) * v.s - 46; const left = v.x + (b[0] - 8) * v.s;
+  bar.style.left = clamp(left, 6, Ink.cw - 170) + 'px'; bar.style.top = clamp(top, 6, Ink.ch - 50) + 'px'; bar.classList.remove('hidden');
+}
+function pushUndo() { const q = curQ(); Ink.undo.push(JSON.stringify(q.pages)); if (Ink.undo.length > 80) Ink.undo.shift(); Ink.redo = []; }
+function undo() { const q = curQ(); if (!q) return; if (!Ink.undo.length) return toast('Nothing to undo', 1000); Ink.redo.push(JSON.stringify(q.pages)); q.pages = JSON.parse(Ink.undo.pop()); Ink.sel = null; positionSelBar(); changed(); toast('Undo', 700); }
+function redo() { const q = curQ(); if (!q) return; if (!Ink.redo.length) return toast('Nothing to redo', 1000); Ink.undo.push(JSON.stringify(q.pages)); q.pages = JSON.parse(Ink.redo.pop()); Ink.sel = null; positionSelBar(); changed(); toast('Redo', 700); }
+function setTool(t) { if (t === 'eraser' && Ink.tool !== 'eraser') Ink.prevTool = Ink.tool; Ink.tool = t; if (t !== 'lasso' && Ink.sel) clearSel(); $$('[data-tool]').forEach(b => b.classList.toggle('on', b.dataset.tool === t)); clearLive(); }
+
+/* ========== pen popover ========== */
+let popEl = null;
+function closePop() { if (popEl) { popEl.remove(); popEl = null; } }
+function updPenBtn() { $('#penSw').style.background = S.color; $('#penLbl').textContent = 'Pen ' + S.size; }
+function penPop() {
+  if (popEl) { closePop(); return; }
+  const r = $('#tbPen').getBoundingClientRect();
+  popEl = document.createElement('div'); popEl.className = 'pop';
+  popEl.style.left = clamp(r.left, 8, window.innerWidth - 310) + 'px'; popEl.style.top = (r.bottom + 6) + 'px';
+  popEl.innerHTML = `<label>Thickness <span id="pSz">${S.size}</span></label><input type="range" id="pSize" min="1" max="14" step="0.5" value="${S.size}">
+  <label>Stabilization <span id="pSt">${Math.round(S.stab * 100)}%</span></label><input type="range" id="pStab" min="0" max="0.9" step="0.05" value="${S.stab}">
+  <label>Pen colour</label><div class="sws" id="pCols">${PEN_COLORS.map(c => `<span data-c="${c}" style="background:${c}" class="${c === S.color ? 'sel' : ''}"></span>`).join('')}<input type="color" id="pCustom" value="${S.color}"></div>
+  <label>Highlighter colour</label><div class="sws" id="hCols">${HL_COLORS.map(c => `<span data-c="${c}" style="background:${c}" class="${c === S.hlColor ? 'sel' : ''}"></span>`).join('')}</div>
+  <div class="chk"><input type="checkbox" id="pPen" ${S.penOnly ? 'checked' : ''}><span>Apple Pencil only (palm rejection)</span></div>
+  <div class="chk"><input type="checkbox" id="pScr" ${S.scribble ? 'checked' : ''}><span>Scribble over ink to erase it</span></div>
+  <div class="chk"><input type="checkbox" id="pHold" ${S.holdLine ? 'checked' : ''}><span>Hold at the end of a stroke to make a straight line</span></div>
+  <p class="muted" style="margin:10px 0 0">Gestures: two-finger tap = undo, three-finger tap = redo, double tap with a finger = eraser on/off, pinch = zoom.</p>`;
+  document.body.appendChild(popEl);
+  const p = popEl;
+  $('#pSize', p).oninput = e => { S.size = +e.target.value; $('#pSz', p).textContent = S.size; saveSettings(); updPenBtn(); };
+  $('#pStab', p).oninput = e => { S.stab = +e.target.value; $('#pSt', p).textContent = Math.round(S.stab * 100) + '%'; saveSettings(); };
+  $$('#pCols span', p).forEach(sp => sp.onclick = () => { S.color = sp.dataset.c; saveSettings(); updPenBtn(); $$('#pCols span', p).forEach(x => x.classList.toggle('sel', x === sp)); if (Ink.tool !== 'pen') setTool('pen'); });
+  $('#pCustom', p).oninput = e => { S.color = e.target.value; saveSettings(); updPenBtn(); };
+  $$('#hCols span', p).forEach(sp => sp.onclick = () => { S.hlColor = sp.dataset.c; saveSettings(); $$('#hCols span', p).forEach(x => x.classList.toggle('sel', x === sp)); setTool('hl'); });
+  $('#pPen', p).onchange = e => { S.penOnly = e.target.checked; saveSettings(); };
+  $('#pScr', p).onchange = e => { S.scribble = e.target.checked; saveSettings(); };
+  $('#pHold', p).onchange = e => { S.holdLine = e.target.checked; saveSettings(); };
+}
+
+/* ========== progress ("what you're struggling with") ========== */
+function topicStats() {
+  const m = new Map();
+  for (const s of W.sessions) for (const q of s.questions) {
+    const key = (q.topic || s.title || 'General').trim();
+    const e = m.get(key) || { topic: key, folder: folderName(s.folderId), total: 0, tried: 0, c: 0, p: 0, w: 0, hints: 0, attempts: 0 };
+    e.total++; e.hints += q.hints || 0; e.attempts += q.attempts || 0;
+    if (q.status !== 'new') { e.tried++; if (q.status === 'correct') e.c++; else if (q.status === 'partial') e.p++; else e.w++; }
+    m.set(key, e);
+  }
+  return [...m.values()].map(e => ({ ...e, acc: e.tried ? (e.c + 0.5 * e.p) / e.tried : null })).sort((a, b) => (a.acc ?? 2) - (b.acc ?? 2) || b.tried - a.tried);
+}
+function openProgress() {
+  const rows = topicStats(); const tried = rows.reduce((a, r) => a + r.tried, 0); const good = rows.reduce((a, r) => a + r.c + 0.5 * r.p, 0); const hints = rows.reduce((a, r) => a + r.hints, 0);
+  const weak = rows.filter(r => r.tried && r.acc < 0.7);
+  const bar = r => r.acc == null ? '<span class="muted">not tried</span>' : `<div class="meter" style="width:140px"><i style="width:${Math.round(r.acc * 100)}%;background:${r.acc >= 0.8 ? 'var(--good)' : r.acc >= 0.5 ? 'var(--warn)' : 'var(--bad)'}"></i></div><span class="muted">${Math.round(r.acc * 100)}%</span>`;
+  const m = modal(`<h2>What you're struggling with</h2>
+  <div class="kpis"><div class="kpi"><b>${W.sessions.length}</b><span class="muted">sessions</span></div><div class="kpi"><b>${tried}</b><span class="muted">questions tried</span></div><div class="kpi"><b>${tried ? Math.round(100 * good / tried) + '%' : '-'}</b><span class="muted">accuracy</span></div><div class="kpi"><b>${hints}</b><span class="muted">hints used</span></div></div>
+  <h3>Weakest topics</h3>${weak.length ? `<p>${weak.slice(0, 6).map(r => `<span class="badge incorrect" style="margin:2px;display:inline-block">${esc(r.topic)}</span>`).join(' ')}</p>` : '<p class="muted">No weak topics yet. Check more answers to build your profile.</p>'}
+  <div class="row" style="flex-wrap:wrap"><button class="pri" id="prPractice" ${weak.length ? '' : 'disabled'}>Make a practice session on my weak topics</button><button id="prCoach" ${tried ? '' : 'disabled'}>AI study coach summary</button></div>
+  <div id="prCoachOut"></div>
+  <h3>By topic</h3><table class="st"><tr><th>Topic</th><th>Class</th><th>Tried</th><th>Accuracy</th><th>Hints</th></tr>${rows.map(r => `<tr><td>${esc(r.topic)}</td><td class="muted">${esc(r.folder)}</td><td>${r.tried}/${r.total}</td><td><div class="row">${bar(r)}</div></td><td>${r.hints}</td></tr>`).join('') || '<tr><td colspan="5" class="muted">No questions yet.</td></tr>'}</table>
+  <div class="foot"><button data-x>Close</button></div>`, { wide: true });
+  $('[data-x]', m).onclick = () => m.remove();
+  $('#prPractice', m).onclick = () => { m.remove(); newSessionModal({ title: 'Weak topics review', topic: weak.slice(0, 6).map(r => r.topic).join(', '), count: 10 }); };
+  $('#prCoach', m).onclick = async () => {
+    const out = $('#prCoachOut', m); out.innerHTML = '<p><span class="spin"></span>Reading your results...</p>';
+    try {
+      const table = rows.filter(r => r.tried).map(r => `${r.topic} (${r.folder}): tried ${r.tried}, correct ${r.c}, partly ${r.p}, wrong ${r.w}, hints ${r.hints}`).join('\n');
+      const feedback = W.sessions.flatMap(s => s.questions.filter(q => q.status === 'incorrect' || q.status === 'partial').slice(-4).map(q => `- ${q.topic || s.title}: ${(q.feedback || '').slice(0, 220)}`)).slice(-20).join('\n');
+      const r = await gemini([{ text: `You are a study coach for a university student. Here are their practice results by topic:\n${table}\nRecent tutor feedback on mistakes:\n${feedback}\nRespond ONLY with JSON {"text": string}. In text: name the 2 to 4 topics they struggle with most, the specific recurring mistakes you can see, and a concrete plan for the next study session (bullet list with "- "). Be direct and specific. Math in $...$. Do not use em dashes.` }]);
+      out.innerHTML = `<div class="msg" style="margin-top:10px">${mdHtml(r.text || '')}</div>`; typeset(out);
+    } catch (e) { out.innerHTML = `<p class="muted">${esc(e.message)}</p>`; }
+  };
+}
+
+/* ========== settings ========== */
+function openSettings() {
+  const origin = location.origin;
+  const m = modal(`<h2>Settings and sync</h2>
+  <h3>Google Drive sync</h3>
+  <p class="muted">Your folders, sessions, handwriting and uploaded files are saved in a hidden app folder in your own Google Drive (appDataFolder). Folio can only see its own files, not the rest of your Drive. Use the same Google account on your laptop and iPad.</p>
+  <label>Google OAuth Client ID</label><input id="sCid" value="${esc(clientId())}" placeholder="xxxxxxxx.apps.googleusercontent.com">
+  <p class="muted">Authorized JavaScript origin for this site: <code class="k">${esc(origin)}</code></p>
+  <div class="row" style="flex-wrap:wrap"><button class="pri" id="sConnect">${tokenOk() ? 'Sync now' : 'Connect Google Drive'}</button>${localStorage.getItem('folio.driveConnected') ? '<button id="sDisc">Disconnect</button>' : ''}<span class="muted" id="sState">${esc($('#syncPill').textContent)}</span></div>
+  <h3>AI (Google Gemini)</h3>
+  <p class="muted">Powers question extraction, grading, hints, diagrams and multiple choice. Get a free key at aistudio.google.com/app/apikey and paste it here. It stays in this browser${S.syncKey ? ' and in your private Drive app folder so your other devices get it' : ''}.</p>
+  <label>Gemini API key</label><input id="sKey" type="password" value="${esc(S.geminiKey)}" placeholder="AIza..." autocomplete="off">
+  <label>Model</label><div class="row"><select id="sModel"><option value="${esc(S.model)}">${esc(S.model)}</option></select><button id="sLoad" style="white-space:nowrap">Load models</button></div>
+  <div class="chk row" style="margin-top:10px"><input type="checkbox" id="sSyncKey" ${S.syncKey ? 'checked' : ''}><span>Sync the key to my other devices through my Drive app folder</span></div>
+  <div class="row" style="margin-top:10px"><button class="pri" id="sSaveAI">Save AI settings</button><button id="sTest">Test AI</button><span class="muted" id="sAIState"></span></div>
+  <h3>Backup</h3>
+  <div class="row" style="flex-wrap:wrap"><button id="sExport">Export backup (.json)</button><label style="margin:0"><span class="muted" style="display:block;margin-bottom:4px">Import a Folio backup (merges, nothing is deleted)</span><input type="file" id="sImport" accept="application/json,.json"></label></div>
+  <div class="foot"><button data-x>Close</button></div>`);
+  $('[data-x]', m).onclick = () => m.remove();
+  $('#sConnect', m).onclick = () => {
+    const v = $('#sCid', m).value.trim();
+    if (v !== clientId()) { S.clientId = v; saveSettings(); Drive.client = null; }
+    if (tokenOk()) syncNow(); else connectDrive();
+  };
+  const disc = $('#sDisc', m); if (disc) disc.onclick = () => { disconnectDrive(); m.remove(); toast('Disconnected from Google Drive on this device.'); };
+  const saveAI = () => {
+    S.geminiKey = $('#sKey', m).value.trim(); S.model = $('#sModel', m).value || S.model; S.syncKey = $('#sSyncKey', m).checked;
+    S.sharedAt = Date.now(); W.shared = S.syncKey ? { geminiKey: S.geminiKey, model: S.model, updatedAt: S.sharedAt } : { updatedAt: S.sharedAt };
+    saveSettings(); save(); renderBanner();
+  };
+  $('#sSaveAI', m).onclick = () => { saveAI(); $('#sAIState', m).textContent = 'Saved'; };
+  $('#sLoad', m).onclick = async () => {
+    S.geminiKey = $('#sKey', m).value.trim(); $('#sAIState', m).innerHTML = '<span class="spin"></span>';
+    try { const ms = await listModels(); const sel = $('#sModel', m); const curM = S.model;
+      sel.innerHTML = ms.map(x => `<option value="${esc(x.id)}" ${x.id === curM ? 'selected' : ''}>${esc(x.label)} (${esc(x.id)})</option>`).join('');
+      if (!ms.some(x => x.id === curM)) sel.value = await pickBestModel();
+      $('#sAIState', m).textContent = ms.length + ' models'; } catch (e) { $('#sAIState', m).textContent = e.message; }
+  };
+  $('#sTest', m).onclick = async () => {
+    saveAI(); $('#sAIState', m).innerHTML = '<span class="spin"></span>Testing';
+    try { const r = await gemini([{ text: 'Respond ONLY with JSON {"ok": true, "msg": "a 5 word greeting for a student"}' }]); $('#sAIState', m).textContent = 'Working: ' + (r.msg || 'ok'); }
+    catch (e) { $('#sAIState', m).textContent = e.message; }
+  };
+  $('#sExport', m).onclick = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(W)], { type: 'application/json' })); a.download = 'folio-backup-' + new Date().toISOString().slice(0, 10) + '.json'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); };
+  $('#sImport', m).onchange = async e => {
+    const f = e.target.files[0]; if (!f) return;
+    try { const d = JSON.parse(await f.text()); const n = normalizeImport(d); W = mergeWs(W, n); save(); renderHome(); toast(`Imported ${n.sessions.length} sessions and ${n.folders.length} folders`); }
+    catch (err) { toast('Could not import: ' + err.message); }
+  };
+}
+function normalizeImport(d) {
+  const src = d.workspace || d.payload || d;
+  const out = { version: 1, folders: [], sessions: [], deleted: src.deleted || {}, shared: {} };
+  out.folders = (src.folders || src.classes || []).map(f => ({ id: String(f.id || uid()), name: String(f.name || f.title || 'Folder'), color: f.color || F_COLORS[0], updatedAt: f.updatedAt || Date.now() }));
+  out.sessions = (src.sessions || []).map(s => ({
+    id: String(s.id || uid()), folderId: s.folderId ?? s.folder_id ?? s.classId ?? null, title: String(s.title || s.name || 'Imported session'),
+    createdAt: s.createdAt || Date.now(), updatedAt: s.updatedAt || Date.now(), images: s.images || {}, sources: s.sources || [], cur: s.cur || 0,
+    questions: (s.questions || []).map(q => {
+      if (typeof q === 'string') return newQ({ text: q });
+      const n = newQ({ text: q.text || q.question || q.prompt || '', topic: q.topic, answer: q.answer, imageRef: q.imageRef });
+      if (q.id) n.id = String(q.id);
+      if (Array.isArray(q.pages)) n.pages = q.pages;
+      for (const k of ['status', 'score', 'attempts', 'hints', 'marks', 'chat', 'mc', 'choices', 'correctIndex', 'history', 'feedback']) if (q[k] !== undefined) n[k] = q[k];
+      return n;
+    })
+  })).filter(s => s.questions.length);
+  return out;
+}
+
+/* ========== wiring ========== */
+function wire() {
+  $('#btnNewSession').onclick = () => newSessionModal();
+  $('#btnNewFolder').onclick = newFolder;
+  $('#btnSettings').onclick = openSettings;
+  $('#btnProgress').onclick = openProgress;
+  for (const p of [$('#syncPill'), $('#syncPill2')]) p.onclick = () => { if (tokenOk()) syncNow(); else if (clientId()) connectDrive(); else openSettings(); };
+  $('#tbHome').onclick = () => { flushSave(); showHome(); };
+  $('#tbPen').onclick = e => { e.stopPropagation(); penPop(); };
+  $$('[data-tool]').forEach(b => b.onclick = () => setTool(b.dataset.tool));
+  $('#tbUndo').onclick = undo; $('#tbRedo').onclick = redo;
+  $('#tbPrev').onclick = () => go(curS().cur - 1);
+  $('#tbNext').onclick = () => go(curS().cur + 1);
+  $('#tbCheck').onclick = checkAnswer;
+  $('#tbPanel').onclick = () => setPanel($('#panel').classList.contains('closed'));
+  $('#pClose').onclick = () => setPanel(false);
+  $('#tbHint').onclick = () => askAI('hint');
+  $('#tbMC').onclick = toggleMC;
+  $('#pSolution').onclick = () => askAI('solution');
+  $('#pClearMarks').onclick = () => { const q = curQ(); if (q) { q.marks = []; changed(); } };
+  const send = () => { const t = $('#chatIn').value.trim(); if (!t) return; $('#chatIn').value = ''; askAI('chat', t); };
+  $('#chatSend').onclick = send;
+  $('#chatIn').onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } };
+  $('#zIn').onclick = () => zoomAt(Ink.cw / 2, Ink.ch / 2, Ink.view.s * 1.25);
+  $('#zOut').onclick = () => zoomAt(Ink.cw / 2, Ink.ch / 2, Ink.view.s / 1.25);
+  $('#zoomLbl').onclick = fitWidth;
+  $('#addPage').onclick = () => { const q = curQ(); if (!q) return; pushUndo(); q.pages.push({ strokes: [] }); changed(); Ink.view.y = 14 - pageTop(q.pages.length - 1) * Ink.view.s; render(); toast('Page ' + q.pages.length + ' added', 1000); };
+  $('#clearWork').onclick = async () => { const q = curQ(); if (!q || q.pages.every(p => !p.strokes.length)) return; if (!await confirmBox('Clear all handwriting on this question? You can undo this.', 'Clear')) return; pushUndo(); q.pages = q.pages.map(() => ({ strokes: [] })); q.marks = []; changed(); };
+  $('#selDel').onclick = () => { const s = Ink.sel, q = curQ(); if (!s) return; pushUndo(); q.pages[s.page].strokes = q.pages[s.page].strokes.filter((_, i) => !s.idxs.has(i)); Ink.sel = null; positionSelBar(); changed(); };
+  $('#selDone').onclick = clearSel;
+  document.addEventListener('pointerdown', e => { if (popEl && !popEl.contains(e.target) && !$('#tbPen').contains(e.target)) closePop(); });
+  document.addEventListener('keydown', e => {
+    if ($('#study').classList.contains('hidden') || /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName) || document.querySelector('.modalbg')) return;
+    const k = e.key.toLowerCase();
+    if ((e.ctrlKey || e.metaKey) && k === 'z') { e.preventDefault(); e.shiftKey ? redo() : undo(); return; }
+    if ((e.ctrlKey || e.metaKey) && k === 'y') { e.preventDefault(); redo(); return; }
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (k === 'p') setTool('pen'); else if (k === 'h') setTool('hl'); else if (k === 'e') setTool('eraser'); else if (k === 'l') setTool('lasso');
+    else if (k === 'arrowright') go(curS().cur + 1); else if (k === 'arrowleft') go(curS().cur - 1);
+    else if (k === ' ') { Ink.space = true; e.preventDefault(); }
+    else if ((k === 'delete' || k === 'backspace') && Ink.sel) $('#selDel').click();
+  });
+  document.addEventListener('keyup', e => { if (e.key === ' ') Ink.space = false; });
+  window.addEventListener('resize', () => { if (!$('#home').classList.contains('hidden')) renderHome(); });
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flushSave(); else if (tokenOk()) syncNow(); });
+  window.addEventListener('pagehide', flushSave);
+}
+
+(async function boot() {
+  await store.open();
+  try { const saved = await store.get('workspace'); if (saved && Array.isArray(saved.sessions)) W = Object.assign({ version: 1, folders: [], sessions: [], deleted: {}, shared: {} }, saved); } catch (e) { console.warn(e); }
+  wire(); initCanvas(); updPenBtn(); setTool('pen');
+  setSync(localStorage.getItem('folio.driveConnected') && clientId() ? 'paused' : 'off');
+  renderHome();
+  setInterval(() => { if (tokenOk() && Date.now() - lastSync > 60000) syncNow(); }, 30000);
+})();
+</script>
+</body>
+</html>
