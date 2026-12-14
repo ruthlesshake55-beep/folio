@@ -812,6 +812,7 @@ function newSessionModal(prefill = {}) {
   <div class="tabs"><button data-t="gen">From a topic</button><button data-t="upload">From a file</button><button data-t="type">Type my own</button></div>
   <div data-p="gen"><label>What do you want to practise?</label><textarea id="nsTopic" rows="2" placeholder="e.g. related rates with cones and cylinders">${esc(prefill.topic || '')}</textarea></div>
   <div data-p="upload" class="hidden"><label>PDFs or photos (up to 30 pages each)</label><input type="file" id="nsFiles" multiple accept="application/pdf,image/*">
+    <label for="nsFocus">What should the questions cover? (optional)</label><input id="nsFocus" placeholder="e.g. only chapter 3, implicit differentiation, the lac operon" value="${esc(prefill.focus || '')}">
     <div class="seg" id="nsFileMode" style="margin-top:12px"><button data-v="extract">Use the questions in the file</button><button data-v="new">Write new questions from it</button></div></div>
   <div data-p="type" class="hidden"><label>One question per paragraph, with a blank line between questions. Math with $...$ works.</label><textarea id="nsTyped" rows="6"></textarea></div>
   <div class="opts">
@@ -850,6 +851,7 @@ function newSessionModal(prefill = {}) {
     const btn = $('#nsGo', m); btn.disabled = true; m.dataset.lock = '1';
     const status = h => $('#nsStatus', m).innerHTML = h;
     const title = $('#nsTitle', m).value.trim(); const folderId = $('#nsFolder', m).value || null;
+    const focus = $('#nsFocus', m).value.trim();
     const opts = { count: +$('#nsCount', m).value, levels: $$('#nsLevels button.on', m).map(b => +b.dataset.v), mc: +$('#nsMc', m).value / 100, order: segVal('#nsOrder'), fileMode: segVal('#nsFileMode') };
     S.newOpts = opts; saveSettings();
     const start = (qs, aiTitle, images = {}, sources = []) => {
@@ -887,7 +889,7 @@ function newSessionModal(prefill = {}) {
       }
       if (tab === 'gen' || opts.fileMode === 'new') {
         // Write new questions slot by slot: the first one alone (fast), the rest in the background.
-        const topic = tab === 'gen' ? $('#nsTopic', m).value.trim() : '';
+        const topic = tab === 'gen' ? $('#nsTopic', m).value.trim() : focus;
         if (tab === 'gen' && !topic) throw new Error('Type a topic first.');
         const material = pages.slice(0, 8).flatMap((p, i) => [{ text: `Page ${i + 1}:` }, imgPart(p.data)]);
         const slots = planSlots(opts.count, opts.levels, opts.mc, opts.order);
@@ -919,14 +921,14 @@ function newSessionModal(prefill = {}) {
       let next = 0, found = [], aiTitle = '', seenCount = 0;
       while (next < pages.length && !found.length) {
         status(`<span class="spin"></span>Finding the first question, page ${next + 1} of ${pages.length}`);
-        const r = await extractChunk(pages, next, 1, true); next += 1; aiTitle = aiTitle || r.title;
+        const r = await extractChunk(pages, next, 1, true, focus); next += 1; aiTitle = aiTitle || r.title;
         for (const q of r.qs) { seenCount++; if (fits(q) && found.length < N && !tooSimilar(q.text, found.map(x => x.text), 'file')) found.push(q); }
       }
       if (!found.length) {
-        status('<span class="spin"></span>No matching questions in this file, so the tutor is writing some from it');
+        status(`<span class="spin"></span>No ${focus ? 'questions on that' : 'matching questions'} in this file, so the tutor is writing some from it`);
         const material = pages.slice(0, 8).flatMap((p, i) => [{ text: `Page ${i + 1}:` }, imgPart(p.data)]);
         const slots = planSlots(N, lv, opts.mc, opts.order === 'original' ? 'random' : opts.order);
-        const r = await gemini([{ text: genPrompt('', slots, [], true) }, ...material], { temperature: 0.8 });
+        const r = await gemini([{ text: genPrompt(focus, slots, [], true) }, ...material], { temperature: 0.8 });
         found = cleanQs(r.questions).slice(0, N).map((q, i) => ({ ...q, difficulty: slots[i] ? slots[i].d : q.difficulty, mc: slots[i] ? slots[i].mc : false }));
         if (!found.length) throw new Error('No questions were found in that file.');
         start(found, r.title || aiTitle || baseTitle, {}, sources); return;
@@ -936,7 +938,7 @@ function newSessionModal(prefill = {}) {
       const s = start(found, aiTitle || baseTitle, images, sources);
       if (next < pages.length) loadMore(s.id, { expected: null, label: 'Reading pages', step: async sess => {
         const n = Math.min(3, pages.length - next), from = next;
-        const r = await extractChunk(pages, from, n); next += n;
+        const r = await extractChunk(pages, from, n, false, focus); next += n;
         for (const x of r.qs) {
           if (!fits(x) || tooSimilar(x.text, sess.questions.map(q => q.text), 'file')) continue;
           seenCount++;
@@ -954,8 +956,8 @@ function newSessionModal(prefill = {}) {
   };
 }
 function cleanQs(list) { return (Array.isArray(list) ? list : []).filter(q => q && String(q.text || '').trim()); }
-async function extractChunk(pages, from, n, race = false) {
-  const parts = [{ text: extractPrompt(from + 1, n, pages.length) }];
+async function extractChunk(pages, from, n, race = false, focus = '') {
+  const parts = [{ text: extractPrompt(from + 1, n, pages.length) + (focus ? `\nOnly include questions about: ${focus}. Leave out every question on anything else, and return "questions": [] if none match.` : '') }];
   for (let i = from; i < from + n; i++) { parts.push({ text: `Page ${i + 1}:` }); parts.push(imgPart(pages[i].data)); }
   const r = await gemini(parts, { temperature: 0.2, race, timeout: race ? 30000 : AI_TIMEOUT });
   const qs = cleanQs(r.questions).map((x, k) => { const pg = Math.round(+x.page || 0); return { ...x, src: (pg || from + 1) * 1000 + k, imageRef: x.needsFigure && pg >= from + 1 && pg <= from + n ? 'p' + pg : null }; });
