@@ -80,6 +80,7 @@ main.sessions{flex:1;overflow:auto;padding:28px 32px 60px}
 .qstrip{display:flex;flex-wrap:wrap;gap:3px;max-width:260px;justify-content:flex-end}
 .qstrip b{width:11px;height:11px;border-radius:2px;background:var(--rule2);box-shadow:inset 0 0 0 1px var(--rule)}
 .qstrip b.correct{background:var(--green);box-shadow:none}.qstrip b.partial{background:#D9A441;box-shadow:none}.qstrip b.incorrect,.qstrip b.blank{background:var(--red);box-shadow:none}
+.cbar{display:flex;width:200px;height:10px;background:var(--rule2);border-radius:2px;overflow:hidden;box-shadow:inset 0 0 0 1px var(--rule)}
 .score{font-size:20px;font-weight:700;font-variant-numeric:tabular-nums;min-width:56px;text-align:right}
 .score small{display:block;font-size:13px;font-weight:400;color:var(--ink2)}
 .empty{max-width:520px;margin:60px auto;text-align:left}
@@ -484,22 +485,57 @@ async function openSource(src) {
 }
 
 /* ========== Gemini ========== */
-async function gemini(parts, { json = true, temperature = 0.4 } = {}, retried = 0) {
-  if (!S.geminiKey) { openSettings(); throw new Error('Add your Gemini API key in Settings first.'); }
-  const model = (S.model || 'gemini-flash-latest').replace(/^models\//, '');
-  const body = { contents: [{ role: 'user', parts }], generationConfig: { temperature, ...(json ? { responseMimeType: 'application/json' } : {}) } };
-  const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
-    method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': S.geminiKey }, body: JSON.stringify(body) });
-  let j = {}; try { j = await res.json(); } catch {}
-  if (!res.ok) {
-    if (res.status === 404 && !retried) { const best = await pickBestModel().catch(() => null); if (best && best !== model) { S.model = best; saveSettings(); return gemini(parts, { json, temperature }, 1); } }
-    if ((res.status === 429 || res.status === 503 || res.status === 500) && retried < 2) { await sleep(2500 * (retried + 1)); return gemini(parts, { json, temperature }, retried + 1); }
-    throw new Error((j.error && j.error.message) || ('AI request failed (' + res.status + ')'));
+// Gemini calls: time limit per request, automatic fallback to a model that is answering, and an optional race for speed.
+let AI_TIMEOUT = 40000;
+const FALLBACK_MODELS = ['gemini-flash-latest', 'gemini-3.1-flash-lite', 'gemini-flash-lite-latest'];
+const LITE_MODELS = ['gemini-3.1-flash-lite', 'gemini-flash-lite-latest'];
+const AIState = { healthy: null, until: 0, last: '' };
+async function geminiOnce(model, parts, { json = true, temperature = 0.4, timeout = AI_TIMEOUT } = {}) {
+  const ac = new AbortController(); const to = setTimeout(() => ac.abort(), timeout);
+  try {
+    const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
+      method: 'POST', signal: ac.signal, headers: { 'Content-Type': 'application/json', 'x-goog-api-key': S.geminiKey },
+      body: JSON.stringify({ contents: [{ role: 'user', parts }], generationConfig: { temperature, ...(json ? { responseMimeType: 'application/json' } : {}) } }) });
+    let j = {}; try { j = await res.json(); } catch {}
+    if (!res.ok) {
+      const msg = (j.error && j.error.message) || ('AI request failed (' + res.status + ')');
+      return { ok: false, retry: [404, 408, 429, 500, 502, 503, 504].includes(res.status), status: res.status, error: msg };
+    }
+    const cand = j.candidates && j.candidates[0];
+    const text = ((cand && cand.content && cand.content.parts) || []).map(p => p.text || '').join('');
+    if (!text) return { ok: false, retry: true, error: 'The tutor returned an empty answer' + (cand && cand.finishReason ? ' (' + cand.finishReason + ')' : '') };
+    try { return { ok: true, value: json ? parseJSON(text) : text, model }; } catch (e) { return { ok: false, retry: true, error: e.message }; }
+  } catch (e) { return { ok: false, retry: true, error: e.name === 'AbortError' ? 'The tutor took too long to answer' : 'Could not reach Gemini: ' + e.message }; }
+  finally { clearTimeout(to); }
+}
+async function geminiChain(parts, opts, chain) {
+  let lastErr = '';
+  for (const model of chain) {
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const r = await geminiOnce(model, parts, opts);
+      if (r.ok) {
+        const main = (S.model || 'gemini-flash-latest').replace(/^models\//, '');
+        if (model !== main) { AIState.healthy = model; AIState.until = Date.now() + 10 * 60000; } else AIState.healthy = null;
+        AIState.last = model; return r.value;
+      }
+      lastErr = r.error;
+      if (!r.retry) throw new Error(r.error);
+      if (r.status === 429 && attempt === 0) { await sleep(1500); continue; }
+      break;
+    }
   }
-  const cand = j.candidates && j.candidates[0];
-  const text = ((cand && cand.content && cand.content.parts) || []).map(p => p.text || '').join('');
-  if (!text) throw new Error('The AI returned nothing' + (cand && cand.finishReason ? ' (' + cand.finishReason + ')' : '') + '. Try again.');
-  return json ? parseJSON(text) : text;
+  throw new Error(lastErr ? lastErr + '. Try again in a minute.' : 'The tutor is not responding. Try again in a minute.');
+}
+async function gemini(parts, opts = {}) {
+  if (!S.geminiKey) { openSettings(); throw new Error('Add your Gemini key in Settings first.'); }
+  const main = (S.model || 'gemini-flash-latest').replace(/^models\//, '');
+  let chain = [main, ...FALLBACK_MODELS].filter((m, i, a) => a.indexOf(m) === i);
+  if (AIState.healthy && Date.now() < AIState.until) chain = [AIState.healthy, ...chain.filter(m => m !== AIState.healthy)];
+  if (!opts.race) return geminiChain(parts, opts, chain);
+  // Race: ask the main model and a fast model at once, keep whichever answers well first.
+  const fast = LITE_MODELS.filter(m => m !== chain[0]);
+  try { return await Promise.any([geminiChain(parts, opts, [chain[0]]), geminiChain(parts, opts, fast)]); }
+  catch (e) { throw (e.errors && e.errors[0]) || e; }
 }
 function parseJSON(t) {
   try { return JSON.parse(t); } catch {}
@@ -587,11 +623,12 @@ function renderHome() {
   g.innerHTML = `<div class="slist">${list.map(s => { const st = qStats(s); const f = folderById(s.folderId); const pct = st.done ? Math.round(100 * (st.c + 0.5 * st.p) / st.done) : null;
     return `<div class="srow" data-s="${s.id}" tabindex="0" role="button" aria-label="Open ${esc(s.title)}"><span class="tab" style="background:${esc(f ? f.color : '#C9CED8')}"></span>
       <div><h3>${esc(s.title)}</h3><div class="meta">${esc(folderName(s.folderId))}, ${st.n} question${st.n === 1 ? '' : 's'}${Loading[s.id] && !Loading[s.id].error ? ', loading more' : s.openedAt ? ', opened ' + ago(s.openedAt) : ''}</div></div>
-      <div class="qstrip">${qstripHtml(s)}</div>
+      <div class="qstrip">${s.questions.length > 40 ? compactBar(st) : qstripHtml(s)}</div>
       <div class="row"><div class="score">${pct == null ? '<small>not started</small>' : pct + '%<small>' + st.done + ' tried</small>'}</div><button class="plain" data-es="${s.id}" title="Rename, move or delete" aria-label="Session options">&#8943;</button></div></div>`; }).join('')}</div>`;
   $$('.srow', g).forEach(el => { el.onclick = e => { const es = e.target.closest('[data-es]'); if (es) { editSession(es.dataset.es); return; } openSession(el.dataset.s); }; el.onkeydown = e => { if (e.key === 'Enter') openSession(el.dataset.s); }; });
   renderBanner();
 }
+function compactBar(st) { const w = x => (100 * x / st.n).toFixed(2) + '%'; return `<span class="cbar" title="${st.done} of ${st.n} tried"><i style="width:${w(st.c)};background:var(--green)"></i><i style="width:${w(st.p)};background:#D9A441"></i><i style="width:${w(st.w)};background:var(--red)"></i></span>`; }
 function ago(t) { const m = Math.round((Date.now() - t) / 60000); if (m < 1) return 'just now'; if (m < 60) return m + ' min ago'; const h = Math.round(m / 60); if (h < 24) return h + ' h ago'; const d = Math.round(h / 24); return d === 1 ? 'yesterday' : d + ' days ago'; }
 function renderBanner() {
   const b = $('#homeBanner'); if (!b) return;
@@ -733,7 +770,7 @@ function newSessionModal(prefill = {}) {
         const topic = $('#nsTopic', m).value.trim(); if (!topic) throw new Error('Type a topic first.');
         const total = clamp(+$('#nsCount', m).value || 8, 1, 30), diff = $('#nsDiff', m).value;
         status('<span class="spin"></span>Writing your first question');
-        const r = await gemini([{ text: genPrompt(topic, 1, diff) }], { temperature: 0.8 });
+        const r = await gemini([{ text: genPrompt(topic, 1, diff) }], { temperature: 0.8, race: true, timeout: 25000 });
         const first = cleanQs(r.questions).slice(0, 1); if (!first.length) throw new Error('The tutor did not write a question. Try again.');
         const s = start(first, r.title || topic);
         if (total > 1) loadMore(s.id, { expected: total, label: 'Writing more', step: async sess => {
@@ -765,7 +802,7 @@ function newSessionModal(prefill = {}) {
         let next = 0, found = [], aiTitle = '';
         while (next < pages.length && !found.length) {
           status(`<span class="spin"></span>Finding the first question, page ${next + 1} of ${pages.length}`);
-          const r = await extractChunk(pages, next, 1); next += 1;
+          const r = await extractChunk(pages, next, 1, true); next += 1;
           found = r.qs; aiTitle = aiTitle || r.title;
         }
         if (!found.length) {
@@ -791,10 +828,10 @@ function newSessionModal(prefill = {}) {
   };
 }
 function cleanQs(list) { return (Array.isArray(list) ? list : []).filter(q => q && String(q.text || '').trim()); }
-async function extractChunk(pages, from, n) {
+async function extractChunk(pages, from, n, race = false) {
   const parts = [{ text: extractPrompt(from + 1, n, pages.length) }];
   for (let i = from; i < from + n; i++) { parts.push({ text: `Page ${i + 1}:` }); parts.push(imgPart(pages[i].data)); }
-  const r = await gemini(parts, { temperature: 0.2 });
+  const r = await gemini(parts, { temperature: 0.2, race, timeout: race ? 30000 : AI_TIMEOUT });
   const qs = cleanQs(r.questions).map(x => { const pg = Math.round(+x.page || 0); return { ...x, imageRef: x.needsFigure && pg >= from + 1 && pg <= from + n ? 'p' + pg : null }; });
   return { qs, title: r.title || '' };
 }
@@ -849,7 +886,7 @@ function renderQuestion() {
   const right = L ? (L.error ? `<a href="#" id="qRetry">Retry loading</a>` : `<span><span class="spin"></span>${esc(L.label)}</span>`) : `<span>${Math.round(100 * st.done / n)}% tried</span>`;
   $('#qLbl').innerHTML = `<b>${i + 1} of ${L && L.expected ? L.expected : n}</b>${right}`;
   const rt = $('#qRetry'); if (rt) rt.onclick = e => { e.preventDefault(); loadMore(s.id, L); };
-  $('#qStrip').innerHTML = qstripHtml(s, i);
+  $('#qStrip').innerHTML = n > 40 ? `<span class="cbar" style="width:100%;height:6px"><i style="width:${(100 * (i + 1) / n).toFixed(2)}%;background:var(--ink)"></i></span>` : qstripHtml(s, i);
   $$('#qStrip b:not(.pend)').forEach((b, k) => { b.style.cursor = 'pointer'; b.onclick = () => go(k); });
   $('#tbPrev').disabled = i === 0; $('#tbNext').disabled = i === n - 1;
   $('#tbNext').title = i === n - 1 && L && !L.error ? 'The next question is still loading' : 'Next question';
@@ -1347,7 +1384,7 @@ function openSettings() {
   };
   $('#sTest', m).onclick = async () => {
     saveAI(); $('#sAIState', m).innerHTML = '<span class="spin"></span>Testing';
-    try { const r = await gemini([{ text: 'Respond ONLY with JSON {"ok": true, "msg": "a 5 word greeting for a student"}' }]); $('#sAIState', m).textContent = 'Working: ' + (r.msg || 'ok'); }
+    try { const r = await gemini([{ text: 'Respond ONLY with JSON {"ok": true, "msg": "a 5 word greeting for a student"}' }]); $('#sAIState', m).textContent = 'Working, answered by ' + AIState.last; }
     catch (e) { $('#sAIState', m).textContent = e.message; }
   };
   $('#sImportBtn', m).onclick = () => $('#sImport', m).click();
