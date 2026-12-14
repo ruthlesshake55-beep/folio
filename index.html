@@ -336,16 +336,57 @@ function saveSettings() { localStorage.setItem('folio.settings', JSON.stringify(
 const clientId = () => (S.clientId || DEFAULT_CLIENT_ID).trim();
 
 /* ========== local storage (IndexedDB) ========== */
+// On-device storage. Safari (especially on iPad) closes IndexedDB connections when the page is
+// backgrounded or short on memory, so every call reopens the database if needed and retries.
 const store = {
-  db: null,
-  async open() { try { this.db = await new Promise((res, rej) => { const r = indexedDB.open('folio', 1); r.onupgradeneeded = () => r.result.createObjectStore('kv'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }); } catch { this.db = null; } },
-  get(k) { if (!this.db) { try { return Promise.resolve(JSON.parse(localStorage.getItem('folio.kv.' + k) || 'null') ?? undefined); } catch { return Promise.resolve(undefined); } }
-    return new Promise((res, rej) => { const q = this.db.transaction('kv').objectStore('kv').get(k); q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error); }); },
-  set(k, v) { if (!this.db) { try { localStorage.setItem('folio.kv.' + k, JSON.stringify(v)); } catch {} return Promise.resolve(); }
-    return new Promise((res, rej) => { const tx = this.db.transaction('kv', 'readwrite'); tx.objectStore('kv').put(v, k); tx.oncomplete = () => res(); tx.onerror = () => rej(tx.error); }); },
-  del(k) { if (!this.db) { localStorage.removeItem('folio.kv.' + k); return Promise.resolve(); }
-    return new Promise(res => { const tx = this.db.transaction('kv', 'readwrite'); tx.objectStore('kv').delete(k); tx.oncomplete = () => res(); tx.onerror = () => res(); }); }
+  db: null, opening: null, broken: false,
+  open() {
+    if (this.db) return Promise.resolve(this.db);
+    if (this.opening) return this.opening;
+    if (!window.indexedDB) { this.broken = true; return Promise.reject(new Error('no IndexedDB')); }
+    this.opening = new Promise((res, rej) => {
+      const r = indexedDB.open('folio', 1);
+      r.onupgradeneeded = () => { if (!r.result.objectStoreNames.contains('kv')) r.result.createObjectStore('kv'); };
+      r.onsuccess = () => {
+        const db = r.result;
+        db.onclose = () => { if (this.db === db) this.db = null; };
+        db.onversionchange = () => { db.close(); if (this.db === db) this.db = null; };
+        this.db = db; this.opening = null; res(db);
+      };
+      r.onerror = () => { this.opening = null; rej(r.error || new Error('Could not open storage')); };
+      r.onblocked = () => { this.opening = null; rej(new Error('Storage is blocked by another Folio tab')); };
+    });
+    return this.opening;
+  },
+  async tx(mode, fn) {
+    let last;
+    for (let attempt = 0; attempt < 4; attempt++) {
+      try {
+        const db = await this.open();
+        return await new Promise((res, rej) => {
+          let t; try { t = db.transaction('kv', mode); } catch (e) { rej(e); return; }
+          let out; const req = fn(t.objectStore('kv'));
+          if (req) req.onsuccess = () => { out = req.result; };
+          t.oncomplete = () => res(out);
+          t.onerror = () => rej(t.error || new Error('Storage error'));
+          t.onabort = () => rej(t.error || new Error('Storage write was cancelled'));
+        });
+      } catch (e) {
+        last = e;
+        try { if (this.db) this.db.close(); } catch {}
+        this.db = null; this.opening = null;
+        await sleep(120 * (attempt + 1));
+      }
+    }
+    throw last;
+  },
+  get(k) { return this.tx('readonly', os => os.get(k)); },
+  set(k, v) { return this.tx('readwrite', os => { os.put(v, k); }); },
+  del(k) { return this.tx('readwrite', os => { os.delete(k); }).catch(() => {}); }
 };
+// Files are kept as plain bytes: Safari can refuse to store File/Blob objects in IndexedDB.
+async function putBlob(id, blob) { const buf = await blob.arrayBuffer(); return store.set('blob:' + id, { type: blob.type || '', name: blob.name || '', buf }); }
+async function getBlob(id) { const v = await store.get('blob:' + id).catch(() => undefined); if (!v) return null; if (v instanceof Blob) return v; if (v.buf) return new Blob([v.buf], { type: v.type || 'application/octet-stream' }); return null; }
 
 /* ========== workspace ========== */
 let W = { version: 1, folders: [], sessions: [], deleted: {}, shared: {} };
@@ -355,7 +396,16 @@ function save() {
   persistT = setTimeout(flushSave, 300);
   scheduleSync();
 }
-function flushSave() { clearTimeout(persistT); return store.set('workspace', W).catch(e => toast('Could not save on this device: ' + e.message)); }
+let lastSaveErr = 0;
+function flushSave() {
+  clearTimeout(persistT);
+  return store.set('workspace', W).then(() => { if (lastSaveErr) { lastSaveErr = 0; toast('Saving on this device works again.', 2200); } }).catch(e => {
+    console.warn('[Folio save]', e);
+    // Only bother the user if it keeps failing, and not more than once a minute.
+    if (Date.now() - lastSaveErr > 60000) { lastSaveErr = Date.now(); toast(tokenOk() ? 'Could not save on this iPad right now. Your work is still being saved to Google Drive.' : 'Could not save on this device right now. Folio will keep retrying. Connecting Google Drive keeps a second copy.', 6000); }
+    clearTimeout(persistT); persistT = setTimeout(flushSave, 5000);
+  });
+}
 function touch(o) { if (o) o.updatedAt = Date.now(); }
 const getSession = id => W.sessions.find(s => s.id === id);
 const folderById = id => W.folders.find(f => f.id === id);
@@ -461,13 +511,13 @@ async function driveFetch(url, opts = {}) {
   if (!r.ok) { let m = r.status + ''; try { m = (await r.json()).error.message; } catch {} throw new Error('Drive: ' + m); }
   return r;
 }
-function multipartBody(meta, content, mime) {
+async function multipartBody(meta, content, mime) {
   const b = 'folio' + uid();
-  return { type: 'multipart/related; boundary=' + b,
-    body: new Blob([`--${b}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify(meta)}\r\n--${b}\r\nContent-Type: ${mime}\r\n\r\n`, content, `\r\n--${b}--`]) };
+  const blob = new Blob([`--${b}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify(meta)}\r\n--${b}\r\nContent-Type: ${mime}\r\n\r\n`, content, `\r\n--${b}--`]);
+  return { type: 'multipart/related; boundary=' + b, body: new Uint8Array(await blob.arrayBuffer()) };
 }
 async function driveUploadBlob(name, mime, blob) {
-  const mp = multipartBody({ name: 'src-' + name, parents: ['appDataFolder'] }, blob, mime || 'application/octet-stream');
+  const mp = await multipartBody({ name: 'src-' + name, parents: ['appDataFolder'] }, blob, mime || 'application/octet-stream');
   const r = await driveFetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id', { method: 'POST', headers: { 'Content-Type': mp.type }, body: mp.body });
   return (await r.json()).id;
 }
@@ -481,7 +531,7 @@ async function syncNow() {
     // 1. upload any source files that only exist on this device
     for (const s of W.sessions) for (const src of (s.sources || [])) {
       if (src.driveId) continue;
-      const blob = await store.get('blob:' + src.id); if (!blob) continue;
+      const blob = await getBlob(src.id); if (!blob) continue;
       src.driveId = await driveUploadBlob(src.name, src.mime, blob); touch(s);
     }
     // 2. pull
@@ -499,7 +549,7 @@ async function syncNow() {
     if (Drive.fileId) {
       await driveFetch(`https://www.googleapis.com/upload/drive/v3/files/${Drive.fileId}?uploadType=media`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: data });
     } else {
-      const mp = multipartBody({ name: WS_FILE, parents: ['appDataFolder'], mimeType: 'application/json' }, data, 'application/json');
+      const mp = await multipartBody({ name: WS_FILE, parents: ['appDataFolder'], mimeType: 'application/json' }, data, 'application/json');
       const r = await (await driveFetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id', { method: 'POST', headers: { 'Content-Type': mp.type }, body: mp.body })).json();
       Drive.fileId = r.id;
     }
@@ -522,12 +572,12 @@ function afterRemoteMerge() {
   renderQuestion(); render(); renderPanel();
 }
 async function openSource(src) {
-  let blob = await store.get('blob:' + src.id);
+  let blob = await getBlob(src.id);
   if (!blob && src.driveId) {
     if (!tokenOk()) { toast('Connect Google Drive to open this file.'); return; }
     blob = await (await driveFetch(`https://www.googleapis.com/drive/v3/files/${src.driveId}?alt=media`)).blob();
     blob = new Blob([blob], { type: src.mime || blob.type });
-    await store.set('blob:' + src.id, blob);
+    await putBlob(src.id, blob).catch(() => {});
   }
   if (!blob) { toast('File not found on this device or in Drive.'); return; }
   const url = URL.createObjectURL(blob); window.open(url, '_blank'); setTimeout(() => URL.revokeObjectURL(url), 60000);
@@ -872,7 +922,7 @@ function newSessionModal(prefill = {}) {
         const files = [...$('#nsFiles', m).files]; if (!files.length) throw new Error('Choose at least one file.');
         for (const f of files) {
           const id = uid(); sources.push({ id, name: f.name, mime: f.type || 'application/octet-stream', size: f.size, driveId: null });
-          await store.set('blob:' + id, f);
+          await putBlob(id, f).catch(e => console.warn('[Folio] could not keep a copy of the file on this device', e));
           if (f.type === 'application/pdf' || /\.pdf$/i.test(f.name)) {
             const r = await pdfPageImages(f, 30, (i, n) => status(`<span class="spin"></span>Reading ${esc(f.name)}, page ${i} of ${n}`));
             r.images.forEach((d, i) => pages.push({ data: d, label: `${f.name} p${i + 1}` }));
@@ -1841,7 +1891,7 @@ function wire() {
 }
 
 (async function boot() {
-  await store.open();
+  await store.open().catch(e => console.warn('[Folio] storage', e));
   try { const saved = await store.get('workspace'); if (saved && Array.isArray(saved.sessions)) W = Object.assign({ version: 1, folders: [], sessions: [], deleted: {}, shared: {} }, saved); } catch (e) { console.warn(e); }
   wire(); initCanvas(); updPenBtn(); setTool('pen');
   setSync(localStorage.getItem('folio.driveConnected') && clientId() ? 'paused' : 'off');
