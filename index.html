@@ -45,7 +45,7 @@ input[type=color]{padding:2px;height:32px;width:44px}
 .row{display:flex;gap:8px;align-items:center}
 .muted{color:var(--ink2);font-size:14px}
 .ico{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;display:block;flex-shrink:0}
-.screen{display:flex;flex-direction:column;height:100%;height:100dvh}
+.screen{display:flex;flex-direction:column;position:fixed;inset:0}
 .spin{display:inline-block;width:14px;height:14px;border:2px solid var(--rule);border-top-color:var(--ink);border-radius:50%;animation:sp .9s linear infinite;vertical-align:-2px;margin-right:8px}
 @keyframes sp{to{transform:rotate(360deg)}}
 @media (prefers-reduced-motion:reduce){.spin{animation-duration:3s}}
@@ -124,7 +124,10 @@ main.sessions{flex:1;overflow:auto;padding:28px 32px 60px}
 .status.correct{color:var(--green);background:var(--green-soft)}.status.partial{color:var(--amber);background:var(--amber-soft)}.status.incorrect,.status.blank{color:var(--red);background:var(--red-soft)}
 .qtext{font-size:19px;line-height:1.55;max-width:75ch}
 .qcard.min .qbody{display:none}
-.qcard img{max-width:100%;max-height:320px;border:1px solid var(--rule);border-radius:4px;margin-top:10px;display:block}
+.qbody.fig{display:grid;grid-template-columns:minmax(0,1fr) minmax(120px,38%);gap:18px;align-items:start}
+.qcard .figure{display:block;width:100%;max-height:200px;object-fit:contain;object-position:left top;border:1px solid var(--rule);border-radius:4px;cursor:zoom-in;background:#fff}
+.lightbox img{max-width:100%;max-height:80vh;display:block;margin:0 auto}
+@media (max-width:700px){.qbody.fig{grid-template-columns:1fr}}
 .choices{display:grid;gap:8px;margin-top:12px;max-width:75ch}
 .choice{text-align:left;padding:10px 12px;font-size:17px;display:flex;gap:12px;align-items:baseline}
 .choice b{color:var(--ink2);min-width:14px}
@@ -513,11 +516,7 @@ async function geminiChain(parts, opts, chain) {
   for (const model of chain) {
     for (let attempt = 0; attempt < 2; attempt++) {
       const r = await geminiOnce(model, parts, opts);
-      if (r.ok) {
-        const main = (S.model || 'gemini-flash-latest').replace(/^models\//, '');
-        if (model !== main) { AIState.healthy = model; AIState.until = Date.now() + 10 * 60000; } else AIState.healthy = null;
-        AIState.last = model; return r.value;
-      }
+      if (r.ok) return { value: r.value, model };
       lastErr = r.error;
       if (!r.retry) throw new Error(r.error);
       if (r.status === 429 && attempt === 0) { await sleep(1500); continue; }
@@ -531,11 +530,19 @@ async function gemini(parts, opts = {}) {
   const main = (S.model || 'gemini-flash-latest').replace(/^models\//, '');
   let chain = [main, ...FALLBACK_MODELS].filter((m, i, a) => a.indexOf(m) === i);
   if (AIState.healthy && Date.now() < AIState.until) chain = [AIState.healthy, ...chain.filter(m => m !== AIState.healthy)];
-  if (!opts.race) return geminiChain(parts, opts, chain);
-  // Race: ask the main model and a fast model at once, keep whichever answers well first.
-  const fast = LITE_MODELS.filter(m => m !== chain[0]);
-  try { return await Promise.any([geminiChain(parts, opts, [chain[0]]), geminiChain(parts, opts, fast)]); }
-  catch (e) { throw (e.errors && e.errors[0]) || e; }
+  let res;
+  if (!opts.race) res = await geminiChain(parts, opts, chain);
+  else {
+    // Race: ask the first model and a fast model at once, keep whichever answers well first.
+    const fast = LITE_MODELS.filter(m => m !== chain[0]);
+    try { res = await Promise.any([geminiChain(parts, opts, [chain[0]]), geminiChain(parts, opts, fast)]); }
+    catch (e) { throw (e.errors && e.errors[0]) || e; }
+  }
+  // Remember which model is answering so later calls skip a model that is overloaded.
+  if (res.model !== main) { AIState.healthy = res.model; AIState.until = Date.now() + 10 * 60000; }
+  else if (!opts.race) AIState.healthy = null;
+  AIState.last = res.model;
+  return res.value;
 }
 function parseJSON(t) {
   try { return JSON.parse(t); } catch {}
@@ -722,7 +729,7 @@ const extractPrompt = (first, n, total) => `You are given page${n > 1 ? 's ' + f
 Extract every distinct practice question that appears on ${n > 1 ? 'these pages' : 'this page'}, in order. Respond ONLY with JSON:
 {"title": "short title for the whole document", "questions": [{"text": string, "topic": string, "answer": string, "page": number, "needsFigure": boolean}]}
 Rules:
-- text: the full question, including any shared context it needs. Write math in LaTeX between $...$ (inline) or $$...$$ (display), using \\frac for fractions.
+- text: the full question, including any shared context it needs, without the printed question number. Write math in LaTeX between $...$ (inline) or $$...$$ (display), using \\frac for fractions.
 - Split sub-parts such as (a), (b) into separate questions when they can be answered separately, copying the shared context into each.
 - topic: a 2 to 4 word topic name, consistent across questions on the same idea.
 - answer: the final answer only if the page includes an answer key or worked solution, otherwise "".
@@ -892,15 +899,16 @@ function renderQuestion() {
   $('#tbNext').title = i === n - 1 && L && !L.error ? 'The next question is still loading' : 'Next question';
   $('#tbMC').classList.toggle('on', !!q.mc);
   const statusTxt = { new: 'Not tried yet', correct: 'Correct', partial: 'Partly right', incorrect: 'Incorrect', blank: 'Incorrect' }[q.status] || q.status;
-  const img = q.imageRef && s.images && s.images[q.imageRef] ? `<img src="${s.images[q.imageRef]}" alt="Figure for this question">` : '';
+  const img = q.imageRef && s.images && s.images[q.imageRef] ? `<img class="figure" id="qFig" src="${s.images[q.imageRef]}" alt="Figure for this question, tap to enlarge">` : '';
   const ch = q.mc && q.choices ? `<div class="choices">${q.choices.map((c, k) => { let cls = ''; if (q.picked === k) cls = 'sel'; if (q.mcChecked) { if (k === q.correctIndex) cls = 'right'; else if (q.picked === k) cls = 'wrong'; } return `<button class="choice ${cls}" data-k="${k}"><b>${'ABCDEF'[k]}</b><span>${mdHtml(c)}</span></button>`; }).join('')}</div>` : '';
   const qc = $('#qcard');
   qc.innerHTML = `<div class="qtop"><span class="qn">Question ${i + 1}</span>${q.topic ? `<span class="topic">${esc(q.topic)}</span>` : ''}<span class="status ${q.status}">${statusTxt}${q.attempts > 1 ? ', ' + q.attempts + ' tries' : ''}</span>
     <span class="sp"></span><button id="qEdit">Edit</button><button id="qMin">${qc.classList.contains('min') ? 'Show' : 'Hide'}</button></div>
-    <div class="qbody"><div class="qtext">${mdHtml(q.text)}</div>${img}${ch}</div>`;
+    <div class="qbody ${img ? 'fig' : ''}"><div><div class="qtext">${mdHtml(q.text)}</div>${ch}</div>${img}</div>`;
   typeset(qc);
   $('#qMin').onclick = () => { qc.classList.toggle('min'); renderQuestion(); };
   $('#qEdit').onclick = editQuestion;
+  const fig = $('#qFig'); if (fig) fig.onclick = () => { const mm = modal(`<div class="lightbox"><img src="${fig.src}" alt="Question figure"></div><div class="foot"><button data-x>Close</button></div>`, { wide: true }); $('[data-x]', mm).onclick = () => mm.remove(); };
   $$('.choice', qc).forEach(b => b.onclick = () => { if (q.mcChecked) return; q.picked = +b.dataset.k; changed(); renderQuestion(); });
 }
 function editQuestion() {
@@ -958,11 +966,11 @@ function aiPrompt(kind, q, hist, userText, empty) {
 Question: ${q.text}
 ${q.answer ? 'Answer key (only reveal if the student asks for the full solution): ' + q.answer + '\n' : ''}${hist ? 'Conversation so far:\n' + hist + '\n' : ''}`;
   const fmt = `Respond ONLY with JSON: {"text": string, "svg": string, "annotations": [{"box_2d": [ymin, xmin, ymax, xmax], "note": string}]}
-- text: your reply. Inline math in $...$ and display math in $$...$$, using \\frac for fractions. Do not use em dashes.
+- text: your reply. Inline math in $...$ and display math in $$...$$, using \\frac for fractions. Put list items and steps on separate lines with newline characters. Do not use em dashes.
 - svg: if a picture would genuinely help (labelled diagram, triangle, graph, number line, free body diagram, molecule sketch), a complete standalone <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300"> with a white background rect, clear stroke-based shapes and readable text labels (font-size 14 or more), no scripts and no external images. Otherwise "".
 - annotations: ${empty ? '[] because the student has not written anything yet.' : 'places on the student work image (the last image) that your reply refers to, box_2d as integers 0-1000 relative to that image, notes under 6 words. [] if none.'}`;
   if (kind === 'hint') return base + 'Give ONE short hint for the next step only. Do not give the final answer.\n' + fmt;
-  if (kind === 'solution') return base + 'Write a complete worked solution with numbered steps and the final answer clearly stated.\n' + fmt;
+  if (kind === 'solution') return base + 'Write a complete worked solution as numbered steps, each step on its own line (use a newline character between steps), then the final answer on its own line.\n' + fmt;
   return base + 'The student says: ' + userText + '\nReply helpfully. Guide rather than give away the final answer unless they clearly ask for it.\n' + fmt;
 }
 async function checkAnswer() {
@@ -1338,7 +1346,7 @@ function openProgress() {
     try {
       const table = rows.filter(r => r.tried).map(r => `${r.topic} (${r.folder}): tried ${r.tried}, correct ${r.c}, partly ${r.p}, wrong ${r.w}, hints ${r.hints}`).join('\n');
       const feedback = W.sessions.flatMap(s => s.questions.filter(q => q.status === 'incorrect' || q.status === 'partial').slice(-4).map(q => `- ${q.topic || s.title}: ${(q.feedback || '').slice(0, 220)}`)).slice(-20).join('\n');
-      const r = await gemini([{ text: `You are a study coach for a university student. Here are their practice results by topic:\n${table}\nRecent tutor feedback on mistakes:\n${feedback}\nRespond ONLY with JSON {"text": string}. In text: name the 2 to 4 topics they struggle with most, the specific recurring mistakes you can see, and a concrete plan for the next study session (bullet list with "- "). Be direct and specific. Math in $...$. Do not use em dashes.` }]);
+      const r = await gemini([{ text: `You are a study coach for a university student. Here are their practice results by topic:\n${table}\nRecent tutor feedback on mistakes:\n${feedback}\nRespond ONLY with JSON {"text": string}. In text: name the 2 to 4 topics they struggle with most, the specific recurring mistakes you can see, and a concrete plan for the next study session as a bullet list, each bullet on its own line starting with "- " (use newline characters between bullets). Be direct and specific. Math in $...$. Do not use em dashes.` }]);
       out.innerHTML = `<div class="msg ai" style="margin-top:14px">${mdHtml(r.text || '')}</div>`; typeset(out);
     } catch (e) { out.innerHTML = `<p class="muted">${esc(e.message)}</p>`; }
   };
@@ -1460,6 +1468,7 @@ function wire() {
   window.addEventListener('resize', () => { if (!$('#home').classList.contains('hidden')) renderHome(); });
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flushSave(); else if (tokenOk()) syncNow(); });
   window.addEventListener('pagehide', flushSave);
+  window.addEventListener('scroll', () => { if (window.scrollY) window.scrollTo(0, 0); });
 }
 
 (async function boot() {
