@@ -308,6 +308,7 @@ code.k{background:var(--rule2);padding:2px 6px;border-radius:4px;font-size:14px;
 <script>
 'use strict';
 /* ========== constants & helpers ========== */
+const BUILD = '2026-12-15a';
 const DEFAULT_CLIENT_ID = '1014087753830-fqtlh89fdf5hkqf4om11643rscr316ds.apps.googleusercontent.com';
 const SCOPE = 'https://www.googleapis.com/auth/drive.appdata';
 const WS_FILE = 'folio-workspace.json';
@@ -1841,6 +1842,24 @@ function normalizeImport(d) {
   return out;
 }
 
+/* ========== update check: an open tab or Home Screen app notices when a newer Folio is published ========== */
+let updateShown = false;
+async function checkForUpdate() {
+  if (updateShown || location.protocol === 'file:') return;
+  try {
+    const txt = await (await fetch(location.pathname + '?v=' + Date.now(), { cache: 'no-store' })).text();
+    const m = /const BUILD = '([^']+)'/.exec(txt);
+    if (m && m[1] !== BUILD) showUpdate();
+  } catch {}
+}
+function showUpdate() {
+  if (updateShown) return; updateShown = true;
+  const d = document.createElement('div'); d.className = 'toast'; d.id = 'updBar'; d.style.cssText = 'display:flex;gap:12px;align-items:center;top:auto;bottom:24px';
+  d.innerHTML = '<span>A newer version of Folio is ready.</span><button class="mark" style="color:var(--ink)">Update now</button>';
+  d.querySelector('button').onclick = async () => { await flushSave(); location.reload(); };
+  document.body.appendChild(d);
+}
+
 /* ========== wiring ========== */
 function wire() {
   $('#btnNewSession').onclick = () => newSessionModal();
@@ -1887,6 +1906,8 @@ function wire() {
   window.addEventListener('resize', () => { if (!$('#home').classList.contains('hidden')) renderHome(); });
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flushSave(); else if (tokenOk()) syncNow(); });
   window.addEventListener('pagehide', flushSave);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') checkForUpdate(); });
+  setInterval(checkForUpdate, 20 * 60000);
   window.addEventListener('scroll', () => { if (window.scrollY) window.scrollTo(0, 0); });
 }
 
